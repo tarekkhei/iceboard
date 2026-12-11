@@ -1,0 +1,59 @@
+<%- include('partials/filters', { action: '/portal/errors' }) %>
+<% const snags = (errors && (errors.snags || errors.errors || errors.rows)) || (Array.isArray(errors) ? errors : []); %>
+<% const systems = ['ESPRESSO','UBOSS','MIND','PAYMENT','CRM','OTHER']; %>
+<form method="get" action="/portal/errors" class="row g-2 mb-3">
+  <% if (embed) { %><input type="hidden" name="embed" value="1" /><% } %>
+  <input type="hidden" name="FromDate" value="<%= filter.fromDate %>" />
+  <input type="hidden" name="ToDate" value="<%= filter.toDate %>" />
+  <input type="hidden" name="ProviderCode" value="<%= filter.providerCode %>" />
+  <div class="col-md-3">
+    <label class="form-label" for="system">System</label>
+    <select class="form-select" id="system" name="system">
+      <option value="">All</option>
+      <% systems.forEach(function (s) { %><option value="<%= s %>" <%= system === s ? 'selected' : '' %>><%= s %></option><% }) %>
+    </select>
+  </div>
+  <div class="col-md-3">
+    <label class="form-label" for="severity">Severity</label>
+    <select class="form-select" id="severity" name="severity">
+      <option value="">All</option>
+      <option value="error" <%= severity === 'error' ? 'selected' : '' %>>Error</option>
+      <option value="warning" <%= severity === 'warning' ? 'selected' : '' %>>Warning</option>
+    </select>
+  </div>
+  <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary" type="submit">Filter</button></div>
+</form>
+<% const shown = snags.filter(function (row) {
+  if (system && row.system !== system) return false;
+  if (severity && row.severity !== severity) return false;
+  return true;
+}); %>
+<div class="row g-2 mb-3">
+  <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">Errors</div><div class="kpi-mini"><%= shown.filter(function (r) { return r.severity !== 'warning'; }).length %></div></div></div></div>
+  <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">Warnings</div><div class="kpi-mini"><%= shown.filter(function (r) { return r.severity === 'warning'; }).length %></div></div></div></div>
+  <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">Systems</div><div class="kpi-mini"><%= new Set(shown.map(function (r) { return r.system; })).size %></div></div></div></div>
+</div>
+<% if (upstreamStatus && upstreamStatus >= 400) { %><div class="alert alert-warning">Errors service returned HTTP <%= upstreamStatus %>. <%= errors && errors.error ? errors.error : '' %></div><% } %>
+<div class="card content-card"><div class="card-body">
+  <h2 class="h5">SIP errors</h2>
+  <p class="portal-note">Same useful view as the online ordering errors page: when, severity, system, customer, MIND account, numbers, order, UBoss job, and detail. The portal session is checked here and forwarded server-side.</p>
+  <table class="table table-sm">
+    <thead><tr><th>When</th><th>Severity</th><th>System</th><th>Customer</th><th>MIND account</th><th>Phone numbers</th><th>Order #</th><th>UBoss job</th><th>Detail</th></tr></thead>
+    <tbody>
+      <% shown.forEach(function (row) { %>
+        <tr>
+          <td><%= row.at || row.when || '' %></td>
+          <td><%= row.severity || '' %></td>
+          <td><%= row.system || '' %></td>
+          <td><%= row.businessName || row.email || row.customer || '' %></td>
+          <td><%= row.account || '' %></td>
+          <td><%= (row.numbers || []).join(', ') %></td>
+          <td><%= row.orderNumber || '' %></td>
+          <td><%= (row.provisionJobs || []).map(function (j) { return j.jobId; }).join(', ') %></td>
+          <td><%= row.detail || '' %></td>
+        </tr>
+      <% }) %>
+      <% if (!shown.length) { %><tr><td colspan="9" class="text-secondary">No errors for these filters.</td></tr><% } %>
+    </tbody>
+  </table>
+</div></div>

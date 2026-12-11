@@ -1,149 +1,73 @@
-# Deploy Ice Wireless Account Service Dashboard on Windows Server
+# Windows Server / IIS
 
-Package: **self-contained win-x64** publish for ASP.NET Core **.NET 10**, version **1.1.2**
-(app ships its own runtime; IIS still needs the Hosting Bundle for the ASP.NET Core Module).
+The dashboard runs on an internal server that can reach Oracle `192.168.135.24:1521/BILL_STD`. Users open it over the work VPN. There is no public hostname.
 
-See `RELEASE-NOTES.md` and `VERSION.txt` in this package.
+Node listens on `127.0.0.1`. IIS terminates HTTPS with an internal certificate and reverse-proxies to Node.
 
-## 1. Server prerequisites
+The previous ASP.NET Core scripts are in `legacy/deploy/windows/`.
 
-1. Windows Server 2019/2022 (or Windows 10/11 for lab).
-2. Install the **.NET 10 Hosting Bundle** (required for IIS / ANCM).  
-   Download from: https://dotnet.microsoft.com/download/dotnet/10.0  
-   After install, reboot or run:
-   ```powershell
-   net stop was /y
-   net start w3svc
-   ```
-3. Oracle network access from the server to your Oracle database.
-4. Open firewall for the site port (example: `5088` or `80`/`443` for IIS).
+## Prerequisites
 
-Verify Hosting Bundle / ANCM:
+- Windows Server 2019 or 2022.
+- Node.js 20 or newer on `PATH`.
+- IIS with URL Rewrite and Application Request Routing (ARR). In ARR, enable **Enable proxy**.
+- NSSM (Non-Sucking Service Manager), or another Windows service wrapper.
+- The server can open a TCP connection to `192.168.135.24:1521`.
+- An internal DNS name, for example `iceboard.internal.example`, that resolves only on the company network. Do not create a public DNS record.
 
-```powershell
-# AspNetCoreModuleV2 should be present under IIS Modules
-Get-WebGlobalModule | Where-Object { $_.Name -like "*AspNetCore*" }
-```
+## HTTPS with an internal certificate
 
-## 2. Unpack
-
-```powershell
-Expand-Archive .\Icewireless.AccountServiceDashboard-win-x64-1.1.2.zip -DestinationPath C:\Apps\IceBoard -Force
-cd C:\Apps\IceBoard
-```
-
-## 3. Configure Oracle connection
-
-**Upgrade:** restore your previous `appsettings.Production.json` from backup. The zip no longer overwrites it (template is `appsettings.Production.json.example` only).
-
-**New install** — copy the example, then set the connection:
-
-```powershell
-Copy-Item .\appsettings.Production.json.example .\appsettings.Production.json
-.\set-connection-string.ps1 -ConnectionString "User Id=...;Password=...;Data Source=HOST:1521/SERVICE"
-```
-
-Or edit `appsettings.Production.json` directly.
-
-Confirm:
-
-- `ConnectionStrings:IceWirelessOracle` is a real Oracle string (not `YOUR_USER`)
-- `DashboardSettings:ProviderCode` = `ICENP` (or `IRISWV` for Iristel Wireless)
-- `DashboardSettings:ProviderCodes` includes `ICENP` and `IRISWV`
-- `App_Data\account-exclusion-rules.json` is present and writable if you manage exclusions from the UI
-
-If the dashboard shows all zeros, Oracle is not configured. Open **Administration → Database Status**, or run `set-connection-string.ps1`.
-
-Do **not** commit production passwords into source control.
-
-## 4A. Quick smoke test (Kestrel)
-
-```powershell
-.\start-kestrel.ps1
-```
-
-Browse: `http://SERVER_IP:5088`
-
-Stop with `Ctrl+C`.
-
-## 4B. Production on IIS (recommended)
-
-1. Install IIS roles: Web Server, ASP.NET, WebSocket (optional).
-2. Install **.NET 10 Hosting Bundle**, then reboot or run:
-   ```powershell
-   net stop was /y
-   net start w3svc
-   ```
-3. Create a folder `C:\Apps\IceBoard` and copy publish files there.
-4. IIS Manager → Sites → Add Website:
+1. Ask the internal CA (Active Directory Certificate Services or the company CA) for a certificate whose subject or SAN is the internal DNS name.
+2. Import the certificate, including the private key, into **Local Computer → Personal**.
+3. Confirm workstations on the VPN trust that CA. Browsers will otherwise warn, and the embedded iframe will not load.
+4. In IIS Manager, add a site:
    - Site name: `IceBoard`
-   - Physical path: `C:\Apps\IceBoard`
-   - Binding: `http` port `80` (or HTTPS with certificate)
-5. Application Pool:
-   - .NET CLR version: **No Managed Code**
-   - Identity: ApplicationPoolIdentity (or a service account with Oracle/network rights)
-6. Ensure `logs\` is writable by the app pool identity.
-7. Restart the site and browse `http://SERVER_NAME/`
-
-`web.config` is included by publish and configures the ASP.NET Core Module.
-
-### Optional environment variables (IIS)
-
-In the site → Configuration Editor / web.config env vars, or system environment:
-
-- `ASPNETCORE_ENVIRONMENT=Production`
-- `ConnectionStrings__IceWirelessOracle=...` (overrides JSON)
-
-## 4C. Windows Service (Kestrel without IIS)
+   - Physical path: `C:\Apps\IceBoard\iis` (this folder only needs `web.config`)
+   - Binding: **https**, port **443**, host name set to the internal DNS name, certificate from step 2.
+5. Do not add a public binding. If you keep an HTTP binding, use it only to redirect to HTTPS on the internal name.
+6. Copy `deploy/windows/web.config` into the IIS site folder.
+7. Allow the rewrite server variables once, elevated:
 
 ```powershell
-sc.exe create IceBoard binPath= "C:\Program Files\dotnet\dotnet.exe C:\Apps\IceBoard\Icewireless.AccountServiceDashboard.Web.dll" start= auto
-sc.exe failure IceBoard reset= 0 actions= restart/5000
-# Prefer setting ASPNETCORE_URLS / ENVIRONMENT via service environment or a wrapper script.
+& "$env:windir\system32\inetsrv\appcmd.exe" set config -section:system.webServer/rewrite/allowedServerVariables /+"[name='HTTP_X_FORWARDED_PROTO']" /commit:apphost
+& "$env:windir\system32\inetsrv\appcmd.exe" set config -section:system.webServer/rewrite/allowedServerVariables /+"[name='HTTP_X_FORWARDED_HOST']" /commit:apphost
+& "$env:windir\system32\inetsrv\appcmd.exe" set config -section:system.webServer/rewrite/allowedServerVariables /+"[name='HTTP_X_FORWARDED_FOR']" /commit:apphost
 ```
 
-Or use **NSSM** to wrap `dotnet Icewireless.AccountServiceDashboard.Web.dll` with `ASPNETCORE_URLS=http://0.0.0.0:5088`.
+Node itself does not load the certificate. `TRUST_PROXY=true` makes Express honor `X-Forwarded-Proto: https` so the session cookie can be `Secure`.
 
-## 5. Post-deploy checklist
+### iisnode
 
-- [ ] Header shows **v1.1.2**
-- [ ] Administration → Database Status shows Configured **Yes** and Reachable **Yes**
-- [ ] Dashboard loads without 500 errors
-- [ ] Provider filter switches Ice Wireless / Iristel Wireless
-- [ ] Filters return regions/products (Oracle connectivity OK)
-- [ ] KPI cards show numbers for a known date range
-- [ ] Exclusion admin page / filter gear works if used
-- [ ] Logs appear under `logs\dashboard-YYYYMMDD.log`
+iisnode can host `server.js` inside the IIS worker instead of a Windows service. ARR in front of a service is the path this folder ships. If you use iisnode, point its handler at `server.js`, still terminate TLS in IIS, and still set `TRUST_PROXY=true`. Do not expose the Node port on the network.
 
-## 6. Update / rollback
-
-1. Stop IIS site or service.
-2. Backup current folder.
-3. Extract new zip over the folder.
-4. Restore `appsettings.Production.json` if you already customized the connection string. This zip does not include that file (only `appsettings.Production.json.example`).
-5. Restore `App_Data\account-exclusion-rules.json` if operators already maintain patterns on the server.
-6. Start site/service.
-
-## Troubleshooting
-
-| Symptom | Check |
-|---|---|
-| 500.30 / ANCM | Hosting Bundle installed + WAS/W3SVC restarted? App pool = **No Managed Code**? 32-bit = **False**? |
-| 500.30 with no clue | Open `logs\stdout_*.log` (stdout is enabled in `web.config`). Or run `.\start-kestrel.ps1` |
-| Blank / can't connect Oracle | Connection string, firewall, Oracle listener, provider code |
-| Permission denied writing logs/App_Data | App pool ACL Modify on site folder, `logs`, and `App_Data` |
-| Wrong environment | `ASPNETCORE_ENVIRONMENT=Production` (set in `web.config`) |
-
-### Diagnose 500.30 in 60 seconds
+## Install the app
 
 ```powershell
+New-Item -ItemType Directory -Force -Path C:\Apps\IceBoard | Out-Null
+# Copy the repo (without node_modules and without .env) to C:\Apps\IceBoard
 cd C:\Apps\IceBoard
-New-Item -ItemType Directory -Force logs, App_Data | Out-Null
-icacls . /grant "IIS AppPool\IceBoard:(OI)(CI)M"
-.\start-kestrel.ps1
+npm ci --omit=dev
+Copy-Item .env.example .env
+notepad .env
 ```
 
-- If Kestrel starts and `http://localhost:5088` works → IIS / Hosting Bundle / app-pool issue.
-- If Kestrel prints an exception → fix that error (config, permissions, missing file).
-- If IIS still fails: read `C:\Apps\IceBoard\logs\stdout_*.log`.
+Set at least:
 
+- `DATA_MODE=oracle`
+- `AUTH_MODE=gateway`
+- `ORACLE_USER`, `ORACLE_PASSWORD`, `ORACLE_CONNECT_STRING=192.168.135.24:1521/BILL_STD`
+- `BASE_URL=https://<internal-dns-name>`
+- `TRUST_PROXY=true`
+- `ALLOWED_FRAME_ANCESTORS=https://partner.iristel.com`
+- `DIAG_TOKEN` to a long random string
+- `ACCOUNT_EXCLUSION_RULES_PATH` to a writable file, for example `C:\Apps\IceBoard\data\account-exclusion-rules.json`
+- `REPORTS_TOKEN` when ServiceNow should call Iris
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\deploy\windows\install-service.ps1 -InstallPath C:\Apps\IceBoard
+Start-Service IceBoard
+```
+
+## VPN
+
+People using the dashboard, including the Webflow iframe, must be on the work VPN. The internal name does not resolve, and the server does not accept traffic, from the public internet. The partner portal page itself may load anywhere; the iframe connects only when the browser is on the VPN and trusts the internal certificate.

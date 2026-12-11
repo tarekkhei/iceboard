@@ -1,0 +1,44 @@
+<% const s = summary || {}; const tabs = ['overview','access','usage','billing']; const q = filterQuery ? filterQuery + '&' : ''; %>
+<ul class="nav nav-pills portal-tabs mb-3">
+  <% tabs.forEach(function (name) { %>
+    <li class="nav-item"><a class="nav-link <%= tab === name ? 'active' : '' %>" href="/portal/marketplace?<%= q %>tab=<%= name %>"><%= name[0].toUpperCase() + name.slice(1) %></a></li>
+  <% }) %>
+</ul>
+<p class="portal-note">Overview, Access, Usage, and Billing from the API Marketplace gateway. Security and admin management stay on the Admin tab. Calls are server-to-server with <code>Authorization: Bearer</code> (the gateway does not read cookies).</p>
+<% if (upstreamStatus && upstreamStatus >= 400) { %><div class="alert alert-warning">Marketplace returned HTTP <%= upstreamStatus %>. <%= s.error || s.message || '' %></div><% } %>
+<% if (tab === 'overview') { %>
+  <div class="row g-2 mb-3">
+    <% const kpis = s.kpis || {}; %>
+    <% [['Approved accounts', kpis.approvedAccounts], ['Calls', kpis.calls], ['Active users', kpis.activeUsers], ['Pending', kpis.pendingRequests]].forEach(function (item) { %>
+      <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small"><%= item[0] %></div><div class="kpi-mini"><%= item[1] && item[1].current != null ? item[1].current : '—' %></div></div></div></div>
+    <% }) %>
+  </div>
+  <div class="card content-card"><div class="card-body">
+    <h2 class="h5">By product</h2>
+    <table class="table table-sm"><thead><tr><th>Product</th><th>Accounts</th><th>Calls</th><th>Errors</th></tr></thead>
+      <tbody><% (s.byProduct || []).forEach(function (p) { %><tr><td><%= p.name %></td><td><%= p.accounts %></td><td><%= p.calls %></td><td><%= p.errors %></td></tr><% }) %></tbody>
+    </table>
+  </div></div>
+<% } else if (tab === 'access') { %>
+  <div class="card content-card"><div class="card-body">
+    <h2 class="h5">Access</h2>
+    <table class="table table-sm"><thead><tr><th>Organization</th><th>Email</th><th>Approved</th><th>Products</th><th>Requested</th></tr></thead>
+      <tbody><% (s.grants || []).forEach(function (g) { %><tr><td><%= g.organization %></td><td><%= g.email %></td><td><%= g.approved ? 'Yes' : 'No' %></td><td><%= (g.products || []).join(', ') %></td><td><%= (g.requested || []).join(', ') %></td></tr><% }) %></tbody>
+    </table>
+  </div></div>
+<% } else if (tab === 'usage') { %>
+  <div class="card content-card"><div class="card-body">
+    <h2 class="h5">Usage</h2>
+    <table class="table table-sm"><thead><tr><th>When</th><th>Email</th><th>Product</th><th>Call</th><th>Status</th><th>ms</th></tr></thead>
+      <tbody><% (s.usage || []).forEach(function (u) { %><tr><td><%= u.at %></td><td><%= u.email %></td><td><%= u.product %></td><td><%= u.method %> <%= u.endpoint %></td><td><%= u.status %></td><td><%= u.ms %></td></tr><% }) %></tbody>
+    </table>
+  </div></div>
+<% } else { %>
+  <div class="card content-card"><div class="card-body">
+    <h2 class="h5">Billing</h2>
+    <p class="portal-note">Revenue is in cents, as the gateway stores it.</p>
+    <table class="table table-sm"><thead><tr><th>Product</th><th>Calls</th><th>Revenue (cents)</th></tr></thead>
+      <tbody><% (s.byProduct || []).forEach(function (p) { %><tr><td><%= p.name %></td><td><%= p.calls %></td><td><%= p.revenueCents %></td></tr><% }) %></tbody>
+    </table>
+  </div></div>
+<% } %>

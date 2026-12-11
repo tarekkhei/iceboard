@@ -1,0 +1,24 @@
+<% const q = filterQuery ? '?' + filterQuery : ''; %>
+<%- include('partials/filters', { action: '' }) %>
+<div class="card content-card"><div class="card-body">
+  <div class="d-flex justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+      <h2 class="h5 mb-1"><%= title %></h2>
+      <p class="mb-0 text-secondary small"><%= note %></p>
+    </div>
+    <div class="btn-group">
+      <a class="btn btn-outline-success btn-sm" href="<%= csv %><%= q %>">CSV</a>
+      <a class="btn btn-outline-primary btn-sm" href="<%= excel %><%= q %>">Excel</a>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-striped align-middle">
+      <thead><tr><% columns.forEach(function (c) { %><th><%= c %></th><% }) %></tr></thead>
+      <tbody>
+        <% if (!rows.length) { %><tr><td colspan="<%= columns.length %>" class="text-center text-secondary py-4">No rows for the selected filters.</td></tr><% } %>
+        <% rows.forEach(function (row) { %><tr><% row.forEach(function (cell) { %><td><%= cell == null ? '' : cell %></td><% }) %></tr><% }) %>
+      </tbody>
+    </table>
+  </div>
+  <p class="small text-muted mb-0"><%= data.totalCount %> row(s) · page <%= data.page %></p>
+</div></div>

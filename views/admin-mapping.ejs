@@ -1,0 +1,7 @@
+<div class="card content-card"><div class="card-body">
+  <h2 class="h4">Status Mapping</h2>
+  <p class="text-secondary">Canonical codes. The UI does not hardcode these letters outside this map.</p>
+  <table class="table"><thead><tr><th>Code</th><th>Label</th><th>Name</th></tr></thead>
+    <tbody><% mappings.forEach(function (m) { %><tr><td><code><%= m.code %></code></td><td><%= m.label %></td><td><%= m.enumName %></td></tr><% }) %></tbody>
+  </table>
+</div></div>

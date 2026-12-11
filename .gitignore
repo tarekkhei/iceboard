@@ -20,6 +20,11 @@ src/**/appsettings.Production.json
 artifacts/publish/
 artifacts/*.zip
 
+# Node
+node_modules/
+.env
+npm-debug.log*
+
 # OS
 .DS_Store
 

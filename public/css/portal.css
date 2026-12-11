@@ -1,0 +1,4 @@
+.portal-tabs .nav-link { color: #1a6f9a; }
+.portal-tabs .nav-link.active { background: #1a6f9a; color: #fff; }
+.kpi-mini { font-size: 1.6rem; font-weight: 650; }
+.portal-note { font-size: .85rem; color: #5b6b7c; }

@@ -1,0 +1,18 @@
+<% const q = filterQuery ? '?' + filterQuery : ''; %>
+<%- include('partials/filters', { action: '/reports/export' }) %>
+<div class="card content-card"><div class="card-body">
+  <h2 class="h5">Export Data</h2>
+  <p class="text-secondary">Exports use the same filters. CSV is UTF-8. Excel download delivers CSV content with an <code>.xlsx</code> filename.</p>
+  <table class="table">
+    <thead><tr><th>Report</th><th>CSV</th><th>Excel</th></tr></thead>
+    <tbody>
+      <% [['New Active Lines','new-active'],['Current Active Lines','current-active'],['Status History','status-history'],['Suspended Events','suspended'],['Cancellation Events','cancellation']].forEach(function (row) { %>
+        <tr>
+          <td><%= row[0] %></td>
+          <td><a href="/reports/export/csv/<%= row[1] %><%= q %>">Download</a></td>
+          <td><a href="/reports/export/excel/<%= row[1] %><%= q %>">Download</a></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div></div>
