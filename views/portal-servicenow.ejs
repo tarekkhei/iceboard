@@ -1,0 +1,37 @@
+<%- include('partials/filters', { action: '/portal/servicenow' }) %>
+<% const d = report || {}; const totals = d.totals || {}; const hours = d.durations_hours || {}; const resolve = hours.resolve || {}; const close = hours.close || {}; %>
+<form method="get" class="mb-3" action="/portal/servicenow">
+  <% if (embed) { %><input type="hidden" name="embed" value="1" /><% } %>
+  <input type="hidden" name="FromDate" value="<%= filter.fromDate %>" />
+  <input type="hidden" name="ToDate" value="<%= filter.toDate %>" />
+  <label class="form-label" for="interval">Interval</label>
+  <select class="form-select w-auto d-inline-block" id="interval" name="interval" onchange="this.form.submit()">
+    <% ['day','week','month'].forEach(function (value) { %><option value="<%= value %>" <%= interval === value ? 'selected' : '' %>><%= value %></option><% }) %>
+  </select>
+</form>
+<% if (upstreamStatus && upstreamStatus >= 400) { %><div class="alert alert-warning">ServiceNow report returned HTTP <%= upstreamStatus %>. <%= d.message || d.error || '' %></div><% } %>
+<div class="row g-2 mb-3">
+  <% [['Created', totals.created], ['Resolved', totals.resolved], ['Closed', totals.closed], ['Active now', totals.open_now], ['Time to resolve (h)', resolve.median], ['Time to close (h)', close.median]].forEach(function (tile) { %>
+    <div class="col-md-2"><div class="card content-card"><div class="card-body"><div class="text-secondary small"><%= tile[0] %></div><div class="kpi-mini"><%= tile[1] == null ? '—' : tile[1] %></div></div></div></div>
+  <% }) %>
+</div>
+<div class="card content-card mb-3"><div class="card-body">
+  <h2 class="h5">Cases by period</h2>
+  <p class="portal-note">Data comes from the Iris reports service (<code>/reports/servicenow/cases</code>) using REPORTS_TOKEN on this server. The browser never sees that token.</p>
+  <table class="table table-sm"><thead><tr><th>Period</th><th>Created</th><th>Resolved</th><th>Closed</th><th>Opened by Iris</th></tr></thead>
+    <tbody>
+      <% (d.series || []).forEach(function (row) { %><tr><td><%= row.period %><%= row.partial ? ' (partial)' : '' %></td><td><%= row.created %></td><td><%= row.resolved %></td><td><%= row.closed %></td><td><%= row.iris_created %></td></tr><% }) %>
+    </tbody>
+  </table>
+</div></div>
+<div class="row g-3">
+  <div class="col-md-6"><div class="card content-card"><div class="card-body">
+    <h2 class="h6">By reason</h2>
+    <% Object.keys(d.by_reason || {}).forEach(function (key) { %><div class="d-flex justify-content-between"><span><%= key === '(none)' ? 'Not set' : key %></span><strong><%= d.by_reason[key] %></strong></div><% }) %>
+  </div></div></div>
+  <div class="col-md-6"><div class="card content-card"><div class="card-body">
+    <h2 class="h6">Active backlog</h2>
+    <% const backlog = d.backlog || {}; %>
+    <% Object.keys(backlog.by_state || {}).forEach(function (key) { %><div class="d-flex justify-content-between"><span><%= key %></span><strong><%= backlog.by_state[key] %></strong></div><% }) %>
+  </div></div></div>
+</div>

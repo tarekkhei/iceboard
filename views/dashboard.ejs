@@ -1,0 +1,99 @@
+<% const k = kpis; const q = filterQuery ? '?' + filterQuery : ''; %>
+<div id="dashboard-snapshot" class="dashboard-snapshot">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2 dashboard-export-bar no-capture">
+    <p class="small text-secondary mb-0">Export captures the dashboard exactly as shown (filters, KPIs, charts).</p>
+    <div class="btn-group">
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="dashboard-export-png">Save PNG</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="dashboard-export-pdf">Save PDF</button>
+    </div>
+  </div>
+  <%- include('partials/filters', { action: '/dashboard' }) %>
+  <div class="row g-2 kpi-row">
+    <% const cards = [
+      ['New Active Lines', k.newActiveLines, 'ACCOUNTS.REGISTRATIONDATE', 'new-active', k.newActiveTrend, true, 'new-active', ''],
+      ['Current Active Lines', k.currentActiveLines, 'OWNSTATUS = A · activated', 'current-active', k.currentActiveTrend, false, 'current-active', ''],
+      ['Suspended Events', k.suspendedEvents, 'Unique accounts · ACCTSTATUS.FROMDATE', 'suspended', k.suspendedTrend, true, 'suspended', ''],
+      ['Pending Cancellation', k.pendingCancellationEvents, 'Unique accounts · ACCTSTATUS.FROMDATE', 'pending-cancellation', k.pendingCancellationTrend, true, 'pending-cancellation', ''],
+      ['Cancellation Events', k.cancellationEvents, 'Unique accounts · ACCTSTATUS.FROMDATE', 'cancellation', k.cancellationTrend, true, 'cancellation', 'text-danger'],
+      ['Permanent Closed', k.permanentClosedEvents, 'Unique accounts · ACCTSTATUS.FROMDATE', 'permanent-closed', k.permanentClosedTrend, true, 'permanent-closed', ''],
+      ['Net Growth', k.netGrowth, 'New − Cancellations', 'net-growth', k.netGrowthTrend, true, '', k.netGrowth >= 0 ? 'text-success' : 'text-danger'],
+      ['Churn Rate', k.churnRate == null ? '—' : k.churnRate + '%', k.churnUnavailableReason || 'Cancellations ÷ Opening Active', 'churn', k.churnTrend, true, '', '']
+    ]; %>
+    <% cards.forEach(function (card) { const trend = card[4]; const dir = trend.direction; %>
+      <div class="col kpi-col">
+        <div class="card content-card kpi-card h-100"><div class="card-body">
+          <div class="kpi-card-header">
+            <h2 class="h6 text-muted mb-0"><%= card[0] %></h2>
+            <div class="kpi-card-actions">
+              <% if (card[5]) { %><button type="button" class="btn btn-link kpi-sql-btn kpi-chart-btn" title="View chart" aria-label="View chart" data-bs-toggle="modal" data-bs-target="#kpi-chart-modal" data-kpi-chart-key="<%= card[3] %>" data-kpi-chart-title="<%= card[0] %>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 0h1v15h15v1H0zm14.8 3.1a.5.5 0 0 1 .1.7l-4.5 5.5a.5.5 0 0 1-.74.04L7.1 6.8 3.4 11.8a.5.5 0 1 1-.8-.6l4-5.5a.5.5 0 0 1 .76-.06l2.6 2.6 4.2-5.1a.5.5 0 0 1 .7-.04z"/></svg></button><% } %>
+              <% if (card[6]) { %><button type="button" class="btn btn-link kpi-sql-btn kpi-lines-btn" title="View related lines" aria-label="View related lines" data-bs-toggle="modal" data-bs-target="#kpi-lines-modal" data-kpi-lines-key="<%= card[6] %>" data-kpi-lines-title="<%= card[0] %>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 2a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2zm2.5 0a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h11a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5zm0 4a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h11a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5zm0 4a.5.5 0 0 0-.5.5v1a.5.5 0 0 0 .5.5h11a.5.5 0 0 0 .5-.5v-1a.5.5 0 0 0-.5-.5z"/></svg></button><% } %>
+              <button type="button" class="btn btn-link kpi-sql-btn" title="View SQL" aria-label="View SQL" data-bs-toggle="modal" data-bs-target="#kpi-sql-modal" data-kpi-key="<%= card[3] %>"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5.854 4.854a.5.5 0 1 0-.708-.708l-3.5 3.5a.5.5 0 0 0 0 .708l3.5 3.5a.5.5 0 0 0 .708-.708L2.707 8zm4.292 0a.5.5 0 0 1 .708-.708l3.5 3.5a.5.5 0 0 1 0 .708l-3.5 3.5a.5.5 0 0 1-.708-.708L13.293 8z"/></svg></button>
+            </div>
+          </div>
+          <p class="display-6 mb-0 <%= card[7] %>"><%= typeof card[1] === 'number' ? card[1].toLocaleString('en-CA') : card[1] %></p>
+          <small class="text-secondary"><%= card[2] %></small>
+          <% if (dir && dir !== 'na') { %>
+            <div class="kpi-trend kpi-trend-<%= dir %>">
+              <span><%= dir === 'up' ? '▲' : dir === 'down' ? '▼' : '●' %>
+                <%= trend.percentChange == null ? 'vs previous period' : Math.abs(trend.percentChange) + '% vs previous period' %>
+              </span>
+              <% if (trend.previousValue != null) { %><span class="kpi-trend-prev">Previous: <%= trend.previousValue %></span><% } %>
+              <% if (trend.sparkline && trend.sparkline.length > 1) { %><svg class="kpi-sparkline" viewBox="0 0 64 18" width="64" height="18" data-spark="<%= JSON.stringify(trend.sparkline).replace(/"/g, '&quot;') %>"></svg><% } %>
+            </div>
+          <% } %>
+        </div></div>
+      </div>
+    <% }) %>
+  </div>
+  <div class="row g-3 mt-1 dashboard-charts">
+    <div class="col-4"><div class="card content-card"><div class="card-body"><h3 class="h6">Activations Trend</h3><div class="chart-wrap"><canvas id="chart-activations"></canvas></div></div></div></div>
+    <div class="col-4"><div class="card content-card"><div class="card-body"><h3 class="h6">Net Growth</h3><div class="chart-wrap"><canvas id="chart-net"></canvas></div></div></div></div>
+    <div class="col-4"><div class="card content-card"><div class="card-body"><h3 class="h6">Completed Cancellations</h3><div class="chart-wrap"><canvas id="chart-cancellations"></canvas></div></div></div></div>
+    <div class="col-3"><div class="card content-card"><div class="card-body"><h3 class="h6">Region Analysis</h3><div class="chart-wrap chart-wrap-pie"><canvas id="chart-region"></canvas></div><div class="chart-legend"></div></div></div></div>
+    <div class="col-3"><div class="card content-card"><div class="card-body"><h3 class="h6">Product Analysis</h3><div class="chart-wrap chart-wrap-pie"><canvas id="chart-product"></canvas></div><div class="chart-legend"></div></div></div></div>
+    <div class="col-3"><div class="card content-card"><div class="card-body"><h3 class="h6">Cancellation Reasons</h3><div class="chart-wrap chart-wrap-pie"><canvas id="chart-reasons"></canvas></div><div class="chart-legend"></div></div></div></div>
+    <div class="col-3"><div class="card content-card"><div class="card-body"><h3 class="h6">Status Distribution</h3><div class="chart-wrap chart-wrap-pie"><canvas id="chart-status"></canvas></div><div class="chart-legend"></div></div></div></div>
+  </div>
+</div>
+<div class="modal fade" id="kpi-sql-modal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h2 class="modal-title h5" id="kpi-sql-modal-title">KPI SQL</h2><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body"><p class="text-secondary small" id="kpi-sql-modal-notes"></p><pre class="kpi-sql-pre mb-0"><code id="kpi-sql-modal-code"></code></pre></div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-sm" id="kpi-sql-copy">Copy SQL</button><button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Close</button></div>
+</div></div></div>
+<div class="modal fade" id="kpi-chart-modal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+  <div class="modal-header"><h2 class="modal-title h5" id="kpi-chart-modal-title">KPI Chart</h2><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body"><p class="small" id="kpi-chart-modal-notes"></p><div class="kpi-chart-canvas-wrap"><canvas id="kpi-chart-modal-canvas" height="160"></canvas></div><p class="small text-muted" id="kpi-chart-modal-empty" hidden>No chart data.</p></div>
+</div></div></div>
+<div class="modal fade" id="kpi-lines-modal" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header"><h2 class="modal-title h5" id="kpi-lines-modal-title">Related Lines</h2><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <div class="d-flex gap-2 mb-2"><input class="form-control form-control-sm" id="kpi-lines-search" /><button class="btn btn-outline-primary btn-sm" id="kpi-lines-search-btn" type="button">Search</button><a class="btn btn-outline-success btn-sm" id="kpi-lines-export-csv" href="#">Export CSV</a></div>
+    <p class="small text-muted" id="kpi-lines-meta"></p>
+    <table class="table table-sm"><thead id="kpi-lines-thead"></thead><tbody id="kpi-lines-tbody"></tbody></table>
+    <div class="d-flex justify-content-between"><button class="btn btn-outline-secondary btn-sm" id="kpi-lines-prev" type="button">Previous</button><span id="kpi-lines-page-info"></span><button class="btn btn-outline-secondary btn-sm" id="kpi-lines-next" type="button">Next</button></div>
+  </div>
+</div></div></div>
+<%
+  function pts(list) { return (list || []).map(function (p) { return { PeriodLabel: p.periodLabel, Value: p.value, Label: p.label }; }); }
+  const chartPayload = {
+    activations: pts(charts.activationsTrend),
+    cancellations: pts(charts.cancellationsTrend),
+    net: pts(charts.netGrowthTrend),
+    status: (charts.statusDistribution || []).map(function (p) { return { Label: p.label, Value: p.value }; }),
+    region: (charts.regionAnalysis || []).map(function (p) { return { Label: p.label, Value: p.value }; }),
+    product: (charts.productAnalysis || []).map(function (p) { return { Label: p.label, Value: p.value }; }),
+    reasons: (charts.cancellationReasons || []).map(function (p) { return { Label: p.label, Value: p.value }; })
+  };
+  const queryPayload = {};
+  Object.keys(queries).forEach(function (key) { queryPayload[key] = { title: queries[key].title, notes: queries[key].notes, sql: queries[key].sql }; });
+  const kpiCharts = {
+    'new-active': { title: 'New Active Lines', note: 'Weekly registrations.', color: '#1a6f9a', points: (charts.activationsTrend || []).map(function (p) { return { label: p.periodLabel, value: p.value }; }) },
+    suspended: { title: 'Suspended Events', note: 'Weekly entries into S.', color: '#d35400', points: (charts.suspendedTrend || []).map(function (p) { return { label: p.periodLabel, value: p.value }; }) },
+    'pending-cancellation': { title: 'Pending Cancellation', note: 'Weekly entries into C.', color: '#b9770e', points: (charts.cancellationsTrend || []).map(function (p) { return { label: p.periodLabel, value: 0 }; }) },
+    cancellation: { title: 'Cancellation Events', note: 'Weekly entries into T.', color: '#c0392b', points: (charts.cancellationsTrend || []).map(function (p) { return { label: p.periodLabel, value: p.value }; }) },
+    'permanent-closed': { title: 'Permanent Closed', note: 'Weekly entries into T.', color: '#7d3c98', points: (charts.cancellationsTrend || []).map(function (p) { return { label: p.periodLabel, value: p.value }; }) },
+    'net-growth': { title: 'Net Growth', note: 'Activations minus cancellations.', color: '#1e8449', points: (charts.netGrowthTrend || []).map(function (p) { return { label: p.periodLabel, value: p.value }; }) },
+    churn: { title: 'Churn Rate', note: 'Weekly rate.', color: '#6c3483', points: (charts.churnRateTrend || []).map(function (p) { return { label: p.periodLabel, value: p.value }; }) }
+  };
+%>
+<script type="application/json" id="dashboard-boot"><%- JSON.stringify({ chartPayload, queryPayload, kpiCharts }).replace(/</g, '\\u003c') %></script>

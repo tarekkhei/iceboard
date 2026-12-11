@@ -1,0 +1,25 @@
+<div class="card content-card"><div class="card-body">
+  <h2 class="h4">Account Exclusion Rules</h2>
+  <p class="text-secondary">Stored in the JSON file on this server (not in Oracle). Patterns are case-insensitive contains matches.</p>
+  <form method="post" action="/admin/account-exclusions" class="row g-2 mb-3">
+    <div class="col-md-4"><input class="form-control" name="pattern" placeholder="Pattern" required /></div>
+    <div class="col-md-4"><input class="form-control" name="description" placeholder="Description" /></div>
+    <input type="hidden" name="matchType" value="CONTAINS" />
+    <input type="hidden" name="isActive" value="true" />
+    <div class="col-md-2"><button class="btn btn-primary" type="submit">Add</button></div>
+  </form>
+  <table class="table table-sm"><thead><tr><th>Pattern</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      <% rules.forEach(function (rule) { %>
+        <tr>
+          <td><code><%= rule.pattern %></code></td>
+          <td><%= rule.isActive ? 'Active' : 'Inactive' %></td>
+          <td class="text-end">
+            <form method="post" action="/admin/account-exclusions/<%= rule.id %>/toggle" class="d-inline"><button class="btn btn-sm btn-outline-secondary" type="submit"><%= rule.isActive ? 'Disable' : 'Enable' %></button></form>
+            <form method="post" action="/admin/account-exclusions/<%= rule.id %>/delete" class="d-inline"><button class="btn btn-sm btn-outline-danger" type="submit">Delete</button></form>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div></div>

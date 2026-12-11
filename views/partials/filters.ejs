@@ -1,0 +1,99 @@
+<form method="get" action="<%= action || '' %>" class="card content-card mb-3 filter-panel" id="global-filters">
+  <% if (embed) { %><input type="hidden" name="embed" value="1" /><% } %>
+  <div class="card-body">
+    <div class="row g-2 align-items-end">
+      <div class="col-6 col-md-2">
+        <label class="form-label" for="ProviderCode">Provider</label>
+        <select class="form-select" id="ProviderCode" name="ProviderCode">
+          <option value="ICENP" <%= filter.providerCode === 'ICENP' ? 'selected' : '' %>>Ice Wireless</option>
+          <option value="IRISWV" <%= filter.providerCode === 'IRISWV' ? 'selected' : '' %>>Iristel Wireless</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label" for="FromDate">From Date</label>
+        <input class="form-control" type="date" id="FromDate" name="FromDate" value="<%= filter.fromDate %>" />
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label" for="ToDate">To Date</label>
+        <input class="form-control" type="date" id="ToDate" name="ToDate" value="<%= filter.toDate %>" />
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label" for="Region">Region</label>
+        <select class="form-select" id="Region" name="Region">
+          <option value="">All</option>
+          <% (filterOptions.regions || []).forEach(function (r) { %>
+            <option value="<%= r %>" <%= filter.region === r ? 'selected' : '' %>><%= r %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label" for="Product">Product</label>
+        <select class="form-select" id="Product" name="Product">
+          <option value="">All</option>
+          <% (filterOptions.products || []).forEach(function (p) { %>
+            <option value="<%= p %>" <%= filter.product === p ? 'selected' : '' %>><%= p %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label" for="ServiceType">Service Type</label>
+        <select class="form-select" id="ServiceType" name="ServiceType">
+          <option value="">All</option>
+          <% (filterOptions.serviceTypes || []).forEach(function (s) { %>
+            <option value="<%= s %>" <%= filter.serviceType === s ? 'selected' : '' %>><%= s %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label" for="Status">Status</label>
+        <select class="form-select" id="Status" name="Status">
+          <option value="">All</option>
+          <% (filterOptions.statuses || []).forEach(function (st) { %>
+            <option value="<%= st.code %>" <%= filter.status === st.code ? 'selected' : '' %>><%= st.label %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label" for="Search">Search</label>
+        <input class="form-control" type="search" id="Search" name="Search" value="<%= filter.search || '' %>" placeholder="Account, product name…" />
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="d-flex align-items-start gap-2 mt-4">
+          <div class="form-check mb-0">
+            <input class="form-check-input" type="checkbox" id="IncludeTestAccounts" name="IncludeTestAccounts" value="true" <%= filter.includeTestAccounts ? 'checked' : '' %> />
+            <label class="form-check-label" for="IncludeTestAccounts">Include Test / Demo Accounts</label>
+          </div>
+          <button type="button" class="btn btn-link kpi-sql-btn exclusion-filter-btn" title="Manage test / demo patterns" data-bs-toggle="modal" data-bs-target="#exclusion-filter-modal" aria-label="Manage test and demo account patterns">⚙</button>
+        </div>
+      </div>
+      <div class="col-12 d-flex gap-2 justify-content-md-end">
+        <button type="submit" class="btn btn-primary">Apply Filters</button>
+        <a class="btn btn-outline-secondary" href="<%= action || '' %>">Reset</a>
+      </div>
+    </div>
+  </div>
+</form>
+<div class="modal fade" id="exclusion-filter-modal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="exclusion-filter-modal-title">Test / Demo Account Patterns</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-secondary small mb-3">Account name, account code, or customer name containing an active pattern is excluded unless Include Test / Demo Accounts is checked.</p>
+        <label class="form-label" for="exclusion-pattern-input">Add pattern</label>
+        <div class="input-group mb-2">
+          <input class="form-control" type="text" id="exclusion-pattern-input" maxlength="200" placeholder="e.g. TEST" />
+          <button type="button" class="btn btn-primary" id="exclusion-pattern-add">Add</button>
+        </div>
+        <p class="small text-danger d-none mb-2" id="exclusion-pattern-error" role="alert"></p>
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Pattern</th><th>Status</th><th></th></tr></thead>
+          <tbody id="exclusion-pattern-list"><tr><td colspan="3" class="text-secondary">Loading…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">Done</button></div>
+    </div>
+  </div>
+</div>

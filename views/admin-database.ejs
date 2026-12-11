@@ -1,0 +1,9 @@
+<div class="card content-card"><div class="card-body">
+  <h2 class="h4 mb-3"><%= title %></h2>
+  <dl class="row mb-0">
+    <dt class="col-sm-3">Configured</dt><dd class="col-sm-9"><%= status.configured ? 'Yes' : 'No' %></dd>
+    <dt class="col-sm-3">Reachable</dt><dd class="col-sm-9"><%= status.reachable ? 'Yes' : 'No' %></dd>
+    <dt class="col-sm-3">Checked (UTC)</dt><dd class="col-sm-9"><%= status.checkedAtUtc %></dd>
+    <dt class="col-sm-3">Message</dt><dd class="col-sm-9"><%= status.message %></dd>
+  </dl>
+</div></div>

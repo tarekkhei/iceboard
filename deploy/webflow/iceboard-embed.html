@@ -1,0 +1,41 @@
+<!--
+  Webflow Embed for the internal wireless dashboard.
+  Replace ICEBOARD_ORIGIN with the internal HTTPS name (VPN only in phase 1).
+  The portal already signed the user in. This passes that session and resizes
+  the iframe. It does not show a login form.
+
+  The session is read the same way the portal reads it: ?mps= on the page, or
+  the marketplaceSession cookie. It is placed in the iframe hash (#t=) so the
+  first document can exchange it, and also as ?mps= so the server can see it
+  on the first request. The server stores an httpOnly cookie and redirects
+  without ?mps=.
+-->
+<div id="iceboard-embed"></div>
+<script>
+(function () {
+  var ICEBOARD_ORIGIN = "https://iceboard.internal.example";
+  function session() {
+    var fromQuery = "";
+    try { fromQuery = new URLSearchParams(location.search).get("mps") || ""; } catch (e) { fromQuery = ""; }
+    var match = document.cookie.match(/(?:^|;\s*)marketplaceSession=([^;]*)/);
+    var fromCookie = "";
+    try { fromCookie = match ? decodeURIComponent(match[1]) : ""; } catch (e) { fromCookie = ""; }
+    return String(fromQuery || fromCookie || "").trim();
+  }
+  var token = session();
+  var frame = document.createElement("iframe");
+  frame.title = "Wireless dashboard";
+  frame.style.cssText = "width:100%;border:0;min-height:960px;background:#f4f7fb";
+  var src = ICEBOARD_ORIGIN.replace(/\/+$/, "") + "/?embed=1";
+  if (token) src += "&mps=" + encodeURIComponent(token) + "#t=" + encodeURIComponent(token);
+  frame.src = src;
+  var host = document.getElementById("iceboard-embed");
+  host.appendChild(frame);
+  window.addEventListener("message", function (event) {
+    if (event.source !== frame.contentWindow) return;
+    if (!event.data || event.data.type !== "iceboard-resize") return;
+    var height = Number(event.data.height);
+    if (height > 400 && height < 20000) frame.style.height = Math.ceil(height) + "px";
+  });
+})();
+</script>

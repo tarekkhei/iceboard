@@ -1,0 +1,63 @@
+<% const rows = (audit && audit.rows) || []; const locks = (locked && locked.rows) || []; const people = (admins && admins.rows) || []; const k = (audit && audit.kpis) || {}; const q = filterQuery ? '?' + filterQuery : ''; %>
+<div class="row g-2 mb-3">
+  <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">Logins 24h</div><div class="kpi-mini"><%= k.logins24h != null ? k.logins24h : '—' %></div></div></div></div>
+  <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">Failed 24h</div><div class="kpi-mini"><%= k.failed24h != null ? k.failed24h : '—' %></div></div></div></div>
+  <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">Locked now</div><div class="kpi-mini"><%= k.lockedNow != null ? k.lockedNow : locks.length %></div></div></div></div>
+</div>
+<div class="card content-card mb-3"><div class="card-body">
+  <div class="d-flex justify-content-between"><h2 class="h5">Locked accounts</h2></div>
+  <table class="table table-sm" id="locked-table"><thead><tr><th>Email</th><th>Failures</th><th>Last IP</th><th>Locked until</th><th></th></tr></thead>
+    <tbody>
+      <% locks.forEach(function (row) { %>
+        <tr><td><%= row.email %></td><td><%= row.failures %></td><td><%= row.lastIp %></td><td><%= row.lockedUntil %></td><td><button class="btn btn-sm btn-outline-primary unlock" data-email="<%= row.email %>" type="button">Unlock</button></td></tr>
+      <% }) %>
+      <% if (!locks.length) { %><tr><td colspan="5" class="text-secondary">No locked accounts.</td></tr><% } %>
+    </tbody>
+  </table>
+</div></div>
+<div class="card content-card mb-3"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-center"><h2 class="h5">Audit log</h2><a class="btn btn-outline-success btn-sm" href="/api/portal/admin/audit.csv<%= q %>">Export CSV</a></div>
+  <table class="table table-sm"><thead><tr><th>When</th><th>Event</th><th>Email</th><th>IP</th><th>Outcome</th><th>Detail</th></tr></thead>
+    <tbody><% rows.forEach(function (row) { %><tr><td><%= row.at %></td><td><%= row.event %></td><td><%= row.email %></td><td><%= row.ip %></td><td><%= row.outcome %></td><td><%= row.detail %></td></tr><% }) %></tbody>
+  </table>
+</div></div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card content-card"><div class="card-body">
+    <h2 class="h5">Admins</h2>
+    <form id="add-admin" class="input-group mb-3"><input class="form-control" id="admin-email" type="email" placeholder="name@iristel.com" required /><button class="btn btn-primary" type="submit">Add</button></form>
+    <p class="small text-danger" id="admin-error"></p>
+    <ul class="list-group" id="admin-list">
+      <% people.forEach(function (person) { %>
+        <li class="list-group-item d-flex justify-content-between"><span><%= person.email %><% if (person.owner) { %> <span class="badge text-bg-secondary">Owner</span><% } %></span><% if (!person.owner) { %><button class="btn btn-sm btn-outline-danger remove-admin" data-email="<%= person.email %>" type="button">Remove</button><% } %></li>
+      <% }) %>
+    </ul>
+  </div></div></div>
+  <div class="col-lg-6"><div class="card content-card"><div class="card-body">
+    <h2 class="h5">Create a partner login</h2>
+    <p class="portal-note">The gateway creates the login. The partner sets a password with Forgot password. This page does not show the password.</p>
+    <form id="create-login" class="vstack gap-2">
+      <input class="form-control" id="login-email" type="email" placeholder="partner@example.com" required />
+      <button class="btn btn-primary" type="submit">Create login</button>
+      <p class="small" id="login-result"></p>
+    </form>
+  </div></div></div>
+</div>
+<script>
+(function () {
+  const json = (url, options) => fetch(url, Object.assign({ credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' } }, options)).then(async (res) => {
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || body.message || ('HTTP ' + res.status));
+    return body;
+  });
+  document.querySelectorAll('.unlock').forEach((btn) => btn.addEventListener('click', () => json('/api/portal/admin/unlock', { method: 'POST', body: JSON.stringify({ email: btn.getAttribute('data-email') }) }).then(() => location.reload()).catch((err) => alert(err.message))));
+  document.getElementById('add-admin').addEventListener('submit', (e) => {
+    e.preventDefault();
+    json('/api/portal/admin/admins', { method: 'POST', body: JSON.stringify({ email: document.getElementById('admin-email').value }) }).then(() => location.reload()).catch((err) => { document.getElementById('admin-error').textContent = err.message; });
+  });
+  document.querySelectorAll('.remove-admin').forEach((btn) => btn.addEventListener('click', () => json('/api/portal/admin/admins/' + encodeURIComponent(btn.getAttribute('data-email')), { method: 'DELETE' }).then(() => location.reload()).catch((err) => alert(err.message))));
+  document.getElementById('create-login').addEventListener('submit', (e) => {
+    e.preventDefault();
+    json('/api/portal/admin/create-login', { method: 'POST', body: JSON.stringify({ email: document.getElementById('login-email').value, sendEmail: true }) }).then((body) => { document.getElementById('login-result').textContent = 'Login created for ' + body.email; }).catch((err) => { document.getElementById('login-result').textContent = err.message; });
+  });
+})();
+</script>

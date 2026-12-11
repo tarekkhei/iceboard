@@ -1,0 +1,63 @@
+<% function on(key) { return active === key ? 'active' : ''; } %>
+<% function open(keys) { return keys.indexOf(active) >= 0 ? 'open' : ''; } %>
+<% function href(path) { return path + (filterQuery ? '?' + filterQuery : ''); } %>
+<aside id="sidebar" class="sidebar" aria-label="Main navigation">
+  <div class="sidebar-brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <div><strong>Wireless</strong><small>Dashboard</small></div>
+    <button type="button" class="sidebar-collapse-btn d-none d-lg-inline-flex" id="sidebar-collapse" aria-label="Collapse navigation">«</button>
+  </div>
+  <nav class="sidebar-nav">
+    <a class="nav-link <%= on('dashboard') %>" href="<%= href('/dashboard') %>"><span class="nav-icon">▦</span><span class="nav-text">Dashboard</span></a>
+    <details class="nav-group" <%= open(['line-new-active','line-current-active','line-activated-period']) %>>
+      <summary><span class="nav-icon">━</span><span class="nav-text">Line Details</span></summary>
+      <a class="nav-sublink <%= on('line-new-active') %>" href="<%= href('/line-details/new-active') %>">New Active Lines</a>
+      <a class="nav-sublink <%= on('line-current-active') %>" href="<%= href('/line-details/current-active') %>">Current Active Lines</a>
+    </details>
+    <details class="nav-group" <%= open(['status-active','status-suspended','status-pending-cancellation','status-cancellation','status-permanently-closed','status-old','status-archived']) %>>
+      <summary><span class="nav-icon">◉</span><span class="nav-text">Status Event Details</span></summary>
+      <a class="nav-sublink <%= on('status-active') %>" href="<%= href('/status-events/active') %>">Active Status Events</a>
+      <a class="nav-sublink <%= on('status-suspended') %>" href="<%= href('/status-events/suspended') %>">Suspended Events</a>
+      <a class="nav-sublink <%= on('status-pending-cancellation') %>" href="<%= href('/status-events/pending-cancellation') %>">Pending Cancellation</a>
+      <a class="nav-sublink <%= on('status-cancellation') %>" href="<%= href('/status-events/cancellation') %>">Cancellation Events</a>
+      <a class="nav-sublink <%= on('status-permanently-closed') %>" href="<%= href('/status-events/permanently-closed') %>">Permanent Closed</a>
+      <a class="nav-sublink <%= on('status-old') %>" href="<%= href('/status-events/old') %>">Old Status Events</a>
+      <a class="nav-sublink <%= on('status-archived') %>" href="<%= href('/status-events/archived') %>">Archived Status Events</a>
+    </details>
+    <details class="nav-group" <%= open(['analysis-region','analysis-product','analysis-cancellation-reason','analysis-activation-trends','analysis-cancellation-trends','analysis-net-growth','analysis-churn']) %>>
+      <summary><span class="nav-icon">↗</span><span class="nav-text">Analysis</span></summary>
+      <a class="nav-sublink <%= on('analysis-region') %>" href="<%= href('/analysis/region') %>">Region Analysis</a>
+      <a class="nav-sublink <%= on('analysis-product') %>" href="<%= href('/analysis/product') %>">Product Analysis</a>
+      <a class="nav-sublink <%= on('analysis-cancellation-reason') %>" href="<%= href('/analysis/cancellation-reason') %>">Cancellation by Reason</a>
+      <a class="nav-sublink <%= on('analysis-activation-trends') %>" href="<%= href('/analysis/activation-trends') %>">Activation Trends</a>
+      <a class="nav-sublink <%= on('analysis-cancellation-trends') %>" href="<%= href('/analysis/cancellation-trends') %>">Cancellation Trends</a>
+      <a class="nav-sublink <%= on('analysis-net-growth') %>" href="<%= href('/analysis/net-growth') %>">Net Growth</a>
+      <a class="nav-sublink <%= on('analysis-churn') %>" href="<%= href('/analysis/churn') %>">Churn Analysis</a>
+    </details>
+    <details class="nav-group" <%= open(['report-accounts','report-services','report-status-history','report-export']) %>>
+      <summary><span class="nav-icon">☰</span><span class="nav-text">Reports</span></summary>
+      <a class="nav-sublink <%= on('report-accounts') %>" href="<%= href('/reports/account-details') %>">Account Details</a>
+      <a class="nav-sublink <%= on('report-services') %>" href="<%= href('/reports/service-details') %>">Service Details</a>
+      <a class="nav-sublink <%= on('report-status-history') %>" href="<%= href('/reports/status-history') %>">Status History</a>
+      <a class="nav-sublink <%= on('report-export') %>" href="<%= href('/reports/export') %>">Export Data</a>
+    </details>
+    <details class="nav-group" <%= open(['admin-database','admin-diagnostics','admin-status-mapping','admin-exclusions','admin-settings']) %>>
+      <summary><span class="nav-icon">⚙</span><span class="nav-text">Administration</span></summary>
+      <a class="nav-sublink <%= on('admin-database') %>" href="<%= href('/admin/database-status') %>">Database Status</a>
+      <a class="nav-sublink <%= on('admin-diagnostics') %>" href="<%= href('/admin/query-diagnostics') %>">Query Diagnostics</a>
+      <a class="nav-sublink <%= on('admin-status-mapping') %>" href="<%= href('/admin/status-mapping') %>">Status Mapping</a>
+      <a class="nav-sublink <%= on('admin-exclusions') %>" href="<%= href('/admin/account-exclusions') %>">Account Exclusion Rules</a>
+      <a class="nav-sublink <%= on('admin-settings') %>" href="<%= href('/admin/settings') %>">Settings</a>
+    </details>
+    <details class="nav-group" open>
+      <summary><span class="nav-icon">⧉</span><span class="nav-text">Partner portal</span></summary>
+      <a class="nav-sublink <%= on('portal-orders') %>" href="<%= href('/portal/orders') %>">Online Orders</a>
+      <a class="nav-sublink <%= on('portal-errors') %>" href="<%= href('/portal/errors') %>">SIP Errors</a>
+      <a class="nav-sublink <%= on('portal-servicenow') %>" href="<%= href('/portal/servicenow') %>">ServiceNow</a>
+      <a class="nav-sublink <%= on('portal-marketplace') %>" href="<%= href('/portal/marketplace') %>">API Marketplace</a>
+      <% if (isAdmin) { %>
+        <a class="nav-sublink <%= on('portal-admin') %>" href="<%= href('/portal/admin') %>">Admin</a>
+      <% } %>
+    </details>
+  </nav>
+</aside>

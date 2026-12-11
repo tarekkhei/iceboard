@@ -1,0 +1,8 @@
+<div class="card content-card"><div class="card-body">
+  <h2 class="h4">Settings</h2>
+  <dl class="row">
+    <% Object.keys(settings).forEach(function (key) { %>
+      <dt class="col-sm-4"><%= key %></dt><dd class="col-sm-8"><%= settings[key] %></dd>
+    <% }) %>
+  </dl>
+</div></div>

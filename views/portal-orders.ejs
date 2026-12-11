@@ -1,0 +1,32 @@
+<%- include('partials/filters', { action: '/portal/orders' }) %>
+<% const orderSummary = summary || {}; const completed = (orders && orders.completed) || []; const openOrders = (orders && orders.open) || []; %>
+<div class="row g-2 mb-3">
+  <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">Orders completed</div><div class="kpi-mini"><%= orderSummary.completed ? orderSummary.completed.inRange : completed.length %></div></div></div></div>
+  <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">In progress</div><div class="kpi-mini"><%= orderSummary.inProgress != null ? orderSummary.inProgress : openOrders.length %></div></div></div></div>
+  <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">Stopped by an error</div><div class="kpi-mini"><%= orderSummary.stoppedByError != null ? orderSummary.stoppedByError : '—' %></div></div></div></div>
+  <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">Completion rate</div><div class="kpi-mini"><%= orderSummary.completionRate != null ? orderSummary.completionRate + '%' : '—' %></div></div></div></div>
+</div>
+<% if (upstreamStatus && upstreamStatus >= 400) { %><div class="alert alert-warning">Orders service returned HTTP <%= upstreamStatus %>.</div><% } %>
+<div class="card content-card"><div class="card-body">
+  <h2 class="h5">Completed orders</h2>
+  <p class="portal-note">Loaded on the server from the online ordering admin API. The dashboard key, when configured, stays on this server. The portal session is forwarded as Authorization: Bearer.</p>
+  <table class="table table-sm">
+    <thead><tr><th>When</th><th>Status</th><th>Customer</th><th>MIND account</th><th>Phone numbers</th><th>Channels</th><th>UBoss job</th><th>Voice plan</th><th>Pre-authorized</th></tr></thead>
+    <tbody>
+      <% completed.forEach(function (order) { %>
+        <tr>
+          <td><%= order.at %></td>
+          <td>Completed</td>
+          <td><%= order.businessName || order.email %></td>
+          <td><%= order.account || '' %></td>
+          <td><%= (order.orders || []).flatMap(function (o) { return o.numbers || []; }).join(', ') %></td>
+          <td><%= order.master && order.master.channels != null ? order.master.channels : '' %></td>
+          <td><%= (order.provisionJobs || []).map(function (j) { return j.jobId; }).join(', ') %></td>
+          <td><%= order.addOn || '' %></td>
+          <td><%= order.preauthorized ? 'Yes' : 'No' %></td>
+        </tr>
+      <% }) %>
+      <% if (!completed.length) { %><tr><td colspan="9" class="text-secondary">No completed orders.</td></tr><% } %>
+    </tbody>
+  </table>
+</div></div>

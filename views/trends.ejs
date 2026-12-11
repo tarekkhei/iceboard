@@ -1,0 +1,27 @@
+<%- include('partials/filters', { action: '' }) %>
+<% if (note) { %><div class="alert alert-info"><%= note %></div><% } %>
+<div class="row g-3">
+  <div class="col-lg-4"><div class="card content-card"><div class="card-body"><h3 class="h6">Activations</h3><canvas id="trend-activations" height="160"></canvas></div></div></div>
+  <div class="col-lg-4"><div class="card content-card"><div class="card-body"><h3 class="h6">Cancellations</h3><canvas id="trend-cancellations" height="160"></canvas></div></div></div>
+  <div class="col-lg-4"><div class="card content-card"><div class="card-body"><h3 class="h6">Net Growth</h3><canvas id="trend-net" height="160"></canvas></div></div></div>
+</div>
+<div class="card content-card mt-3"><div class="card-body">
+  <table class="table table-sm"><thead><tr><th>Period</th><th class="text-end">Activations</th><th class="text-end">Cancellations</th><th class="text-end">Net</th></tr></thead>
+    <tbody>
+      <% const keys = Array.from(new Set([].concat(series.activations, series.cancellations, series.net).map(function (p) { return p.periodStart; }))).sort(); %>
+      <% if (!keys.length) { %><tr><td colspan="4" class="text-secondary">No trend points.</td></tr><% } %>
+      <% keys.forEach(function (key) {
+        const a = (series.activations.find(function (p) { return p.periodStart === key; }) || {}).value || 0;
+        const c = (series.cancellations.find(function (p) { return p.periodStart === key; }) || {}).value || 0;
+        const n = (series.net.find(function (p) { return p.periodStart === key; }) || {}).value;
+      %>
+        <tr><td><%= key %></td><td class="text-end"><%= a %></td><td class="text-end"><%= c %></td><td class="text-end"><%= n == null ? a - c : n %></td></tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div></div>
+<script type="application/json" id="trends-boot"><%- JSON.stringify({
+  activations: series.activations.map(function (p) { return { PeriodLabel: p.periodLabel, Value: p.value }; }),
+  cancellations: series.cancellations.map(function (p) { return { PeriodLabel: p.periodLabel, Value: p.value }; }),
+  net: series.net.map(function (p) { return { PeriodLabel: p.periodLabel, Value: p.value }; })
+}).replace(/</g, '\\u003c') %></script>
