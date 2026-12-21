@@ -126,3 +126,9 @@ button.kpi-button:hover { border-color: var(--ir-accent, #008EE8); }
 }
 
 .stopped-row:hover { color: var(--ir-royal, #004A9F); }
+
+#sn-overview,
+#sn-queue,
+#sn-daily { scroll-margin-top: 6rem; }
+
+.team-block + .team-block { margin-top: 1.25rem; }

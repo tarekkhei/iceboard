@@ -27,12 +27,51 @@
     sidebar?.classList.toggle("collapsed");
   });
 
+  function inPageHash(link) {
+    const href = link.getAttribute("href") || "";
+    if (window.IcePageBusy) return window.IcePageBusy.isInPageHash(href, window.location.pathname + window.location.search);
+    return href.trim().charAt(0) === "#";
+  }
+
+  function activatePortalTab(link) {
+    const tabs = link.closest(".portal-tabs");
+    if (!tabs) return;
+    tabs.querySelectorAll(".nav-link").forEach((item) => item.classList.toggle("active", item === link));
+    const href = link.getAttribute("href") || "";
+    const id = href.slice(href.indexOf("#") + 1);
+    const target = id ? document.getElementById(id) : null;
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (href.startsWith("#") && window.location.hash !== href) {
+      history.pushState(null, "", href);
+    }
+  }
+
+  function syncPortalTabFromHash() {
+    const hash = window.location.hash;
+    if (!hash || hash === "#") return;
+    const link = [...document.querySelectorAll(".portal-tabs a.nav-link")].find((item) => item.getAttribute("href") === hash);
+    if (!link) return;
+    link.closest(".portal-tabs")?.querySelectorAll(".nav-link").forEach((item) => {
+      item.classList.toggle("active", item === link);
+    });
+  }
+
   document.querySelectorAll("a.nav-link, a.nav-sublink").forEach((link) => {
-    link.addEventListener("click", () => {
+    link.addEventListener("click", (event) => {
+      if (inPageHash(link)) {
+        if (link.closest(".portal-tabs")) {
+          event.preventDefault();
+          activatePortalTab(link);
+        }
+        return;
+      }
       if (window.innerWidth < 992) setSidebarOpen(false);
       overlay?.classList.remove("d-none");
     });
   });
+
+  window.addEventListener("hashchange", syncPortalTabFromHash);
+  syncPortalTabFromHash();
 
   bindQuickPeriods();
 

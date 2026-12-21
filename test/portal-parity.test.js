@@ -103,9 +103,21 @@ test('mock auth serves orders and servicenow without calling live services', asy
     assert.ok(reportBody.backlog.by_state_priority.length);
 
     const list = await get(ctx.base, '/api/portal/servicenow/list', headers);
-    assert.equal((await list.json()).cases[0].number, 'CS0012401');
+    const listBody = await list.json();
+    assert.equal(listBody.cases[0].number, 'CS0012401');
+    assert.match(listBody.cases[0].link, /^https:\/\//);
+    assert.equal(listBody.cases[0].team.name, 'Customer Care');
+    assert.equal(listBody.cases[0].created_at != null, true);
+    assert.equal(listBody.totals.cases, 3);
+    assert.equal(listBody.totals.unassigned, 1);
+    assert.equal(listBody.totals.no_team, 1);
     const daily = await get(ctx.base, '/api/portal/servicenow/daily', headers);
-    assert.equal((await daily.json()).agents.length, 3);
+    const dailyBody = await daily.json();
+    assert.equal(dailyBody.totals.open, 14);
+    assert.equal(dailyBody.totals.waiting_info, 4);
+    assert.equal(dailyBody.teams.length, 2);
+    assert.equal(dailyBody.teams[0].agents[0].name, 'A. Chen');
+    assert.equal(dailyBody.agents, undefined);
     assert.equal(called, false);
 
     const pageHeaders = { Authorization: 'Bearer mock-admin', Accept: 'text/html' };
@@ -132,6 +144,12 @@ test('mock auth serves orders and servicenow without calling live services', asy
     assert.match(snowHtml, /Backlog by state/);
     assert.match(snowHtml, /Recent cases queue/);
     assert.match(snowHtml, /Daily team and agent status/);
+    assert.match(snowHtml, /target="_blank"/);
+    assert.match(snowHtml, /Customer Care/);
+    assert.match(snowHtml, /Waiting info/);
+    assert.match(snowHtml, /Unassigned/);
+    assert.match(snowHtml, /href="#sn-queue"/);
+    assert.match(snowHtml, /href="#sn-daily"/);
     assert.match(snowHtml, /Avg 11h/);
   } finally {
     await ctx.close();

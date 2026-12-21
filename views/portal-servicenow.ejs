@@ -1,4 +1,4 @@
-<% const d = report || {}; const totals = d.totals || {}; const hours = d.durations_hours || {}; const resolveHours = hours.resolve || {}; const closeHours = hours.close || {}; const backlog = d.backlog || {}; const portalCount = (d.customer_portal || {}).count; const queue = (caseList && (caseList.cases || caseList.rows)) || []; const agents = (daily && daily.agents) || []; const team = (daily && daily.team) || {}; %>
+<% const d = report || {}; const totals = d.totals || {}; const hours = d.durations_hours || {}; const resolveHours = hours.resolve || {}; const closeHours = hours.close || {}; const backlog = d.backlog || {}; const portalCount = (d.customer_portal || {}).count; const queue = (caseList && (caseList.cases || caseList.rows)) || []; const listTotals = (caseList && caseList.totals) || {}; const dayTotals = (daily && daily.totals) || {}; const teams = (daily && daily.teams) || []; %>
 <form method="get" class="mb-3 d-flex flex-wrap gap-2 align-items-end" action="/portal/servicenow">
   <% if (embed) { %><input type="hidden" name="embed" value="1" /><% } %>
   <input type="hidden" name="FromDate" value="<%= filter.fromDate %>" />
@@ -84,19 +84,32 @@
   <div class="card content-card"><div class="card-body">
     <h2 class="h5">Recent cases queue</h2>
     <p class="portal-note">From <code>/reports/servicenow/cases/list</code>.</p>
+    <% if (caseList && (caseList.stale || caseList.truncated)) { %>
+      <div class="alert alert-warning" role="status">
+        <% if (caseList.stale) { %>This case list is stale. <% } %>
+        <% if (caseList.truncated) { %>The case list was truncated.<% } %>
+      </div>
+    <% } %>
     <% if (listStatus && listStatus >= 400) { %><div class="alert alert-warning">Case list returned HTTP <%= listStatus %>.</div><% } %>
-    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Case</th><th>Opened</th><th>State</th><th>Priority</th><th>Contact</th><th>Account</th><th>Assigned</th><th>Summary</th></tr></thead>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <span class="pill pill-info">Cases <%= listTotals.cases == null ? queue.length : listTotals.cases %></span>
+      <span class="pill pill-warning">Unassigned <%= listTotals.unassigned == null ? '—' : listTotals.unassigned %></span>
+      <span class="pill pill-warning">No team <%= listTotals.no_team == null ? '—' : listTotals.no_team %></span>
+    </div>
+    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Case</th><th>Opened</th><th>State</th><th>Priority</th><th>Source</th><th>Team</th><th>Assigned</th><th>Category</th></tr></thead>
       <tbody>
-        <% queue.forEach(function (row) { %>
+        <% queue.forEach(function (row) {
+          const category = [row.category, row.subcategory].filter(Boolean).join(' · ') || row.short_description || '';
+        %>
           <tr>
-            <td><%= row.number || row.case || '' %></td>
-            <td><%= present.formatWhen(row.opened_at || row.opened) %></td>
+            <td><% if (row.link) { %><a href="<%= row.link %>" target="_blank" rel="noopener"><%= row.number || row.case || 'Case' %></a><% } else { %><%= row.number || row.case || '' %><% } %></td>
+            <td><%= present.formatWhen(row.created_at || row.opened_at || row.opened) %></td>
             <td><%= row.state || '' %></td>
-            <td><%= row.priority || '' %></td>
-            <td><%= row.contact_type || '' %></td>
-            <td><%= row.account || '' %></td>
-            <td><%= row.assigned_to || '' %></td>
-            <td><%= row.short_description || row.summary || '' %></td>
+            <td><%= row.priority_label || row.priority || '' %></td>
+            <td><%= row.source || row.contact_type || '' %></td>
+            <td><%= row.team && row.team.name ? row.team.name : 'Unassigned' %></td>
+            <td><%= row.assigned_to || 'Unassigned' %></td>
+            <td><%= category %></td>
           </tr>
         <% }) %>
         <% if (!queue.length) { %><tr><td colspan="8" class="empty-state">No recent cases.</td></tr><% } %>
@@ -107,25 +120,37 @@
 <section id="sn-daily">
   <div class="card content-card"><div class="card-body">
     <h2 class="h5">Daily team and agent status</h2>
-    <p class="portal-note">From <code>/reports/servicenow/daily</code><% if (daily && daily.date) { %> · <%= daily.date %><% } %>.</p>
+    <p class="portal-note">From <code>/reports/servicenow/daily</code><% if (daily && daily.date) { %> · <%= daily.date %><% } %><% if (daily && daily.tz) { %> · <%= daily.tz %><% } %>.</p>
+    <% if (daily && daily.truncated) { %><div class="alert alert-warning" role="status">The daily snapshot was truncated.</div><% } %>
     <% if (dailyStatus && dailyStatus >= 400) { %><div class="alert alert-warning">Daily status returned HTTP <%= dailyStatus %>.</div><% } %>
     <div class="row g-2 mb-3">
-      <div class="col-md-4"><div class="text-secondary small">Open</div><div class="kpi-mini"><%= team.open == null ? '—' : team.open %></div></div>
-      <div class="col-md-4"><div class="text-secondary small">Resolved today</div><div class="kpi-mini"><%= team.resolved_today == null ? '—' : team.resolved_today %></div></div>
-      <div class="col-md-4"><div class="text-secondary small">Created today</div><div class="kpi-mini"><%= team.created_today == null ? '—' : team.created_today %></div></div>
+      <% [['Open', dayTotals.open], ['New', dayTotals.new], ['Waiting info', dayTotals.waiting_info], ['Resolved', dayTotals.resolved], ['Closed', dayTotals.closed]].forEach(function (tile) { %>
+        <div class="col-6 col-md"><div class="text-secondary small"><%= tile[0] %></div><div class="kpi-mini"><%= tile[1] == null ? '—' : tile[1] %></div></div>
+      <% }) %>
     </div>
-    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Agent</th><th>State</th><th class="text-end">Open</th><th class="text-end">Resolved today</th></tr></thead>
-      <tbody>
-        <% agents.forEach(function (agent) { %>
-          <tr>
-            <td><%= agent.name %></td>
-            <td><% const state = String(agent.state || ''); const tone = /away/i.test(state) ? 'pill-warning' : (/case/i.test(state) ? 'pill-info' : 'pill-success'); %><span class="pill <%= tone %>"><%= state || '—' %></span></td>
-            <td class="text-end"><%= agent.open %></td>
-            <td class="text-end"><%= agent.resolved_today %></td>
-          </tr>
-        <% }) %>
-        <% if (!agents.length) { %><tr><td colspan="4" class="empty-state">No agent status.</td></tr><% } %>
-      </tbody>
-    </table></div>
+    <% if (!teams.length) { %><p class="empty-state mb-0">No team status.</p><% } %>
+    <% teams.forEach(function (team) { %>
+      <div class="team-block">
+        <div class="d-flex flex-wrap justify-content-between gap-2 align-items-baseline">
+          <h3 class="h6 mb-0"><%= team.name || 'Unassigned' %></h3>
+          <p class="portal-note mb-0">Open <%= team.open == null ? '—' : team.open %> · New <%= team.new == null ? '—' : team.new %> · Waiting info <%= team.waiting_info == null ? '—' : team.waiting_info %> · Resolved <%= team.resolved == null ? '—' : team.resolved %> · Closed <%= team.closed == null ? '—' : team.closed %></p>
+        </div>
+        <div class="data-scroll mt-2"><table class="table table-sm mb-0"><thead><tr><th>Agent</th><th class="text-end">Open</th><th class="text-end">New</th><th class="text-end">Waiting info</th><th class="text-end">Resolved</th><th class="text-end">Closed</th></tr></thead>
+          <tbody>
+            <% (team.agents || []).forEach(function (agent) { %>
+              <tr>
+                <td><%= agent.name || 'Unassigned' %></td>
+                <td class="text-end"><%= agent.open == null ? '—' : agent.open %></td>
+                <td class="text-end"><%= agent.new == null ? '—' : agent.new %></td>
+                <td class="text-end"><%= agent.waiting_info == null ? '—' : agent.waiting_info %></td>
+                <td class="text-end"><%= agent.resolved == null ? '—' : agent.resolved %></td>
+                <td class="text-end"><%= agent.closed == null ? '—' : agent.closed %></td>
+              </tr>
+            <% }) %>
+            <% if (!(team.agents || []).length) { %><tr><td colspan="6" class="empty-state">No agents on this team.</td></tr><% } %>
+          </tbody>
+        </table></div>
+      </div>
+    <% }) %>
   </div></div>
 </section>
