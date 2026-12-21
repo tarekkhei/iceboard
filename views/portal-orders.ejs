@@ -1,31 +1,144 @@
-<% const orderSummary = summary || {}; const completed = (orders && orders.completed) || []; const openOrders = (orders && orders.open) || []; %>
-<div class="row g-2 mb-3">
-  <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">Orders completed</div><div class="kpi-mini"><%= orderSummary.completed ? orderSummary.completed.inRange : completed.length %></div></div></div></div>
-  <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">In progress</div><div class="kpi-mini"><%= orderSummary.inProgress != null ? orderSummary.inProgress : openOrders.length %></div></div></div></div>
-  <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">Stopped by an error</div><div class="kpi-mini"><%= orderSummary.stoppedByError != null ? orderSummary.stoppedByError : '—' %></div></div></div></div>
-  <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">Completion rate</div><div class="kpi-mini"><%= orderSummary.completionRate != null ? orderSummary.completionRate + '%' : '—' %></div></div></div></div>
-</div>
+<% const s = summary || {}; const rows = orderRows || []; const stopped = s.stopped || []; const completed = s.completed || {}; const q = filterQuery ? filterQuery + (String(tests) === '1' ? '&tests=1' : '') : (String(tests) === '1' ? 'tests=1' : ''); %>
 <% if (upstreamStatus && upstreamStatus >= 400) { %><div class="alert alert-warning">Orders service returned HTTP <%= upstreamStatus %>.</div><% } %>
-<div class="card content-card"><div class="card-body">
-  <h2 class="h5">Completed orders</h2>
-  <p class="portal-note">Loaded on the server from the online ordering admin API. The dashboard key, when configured, stays on this server. The portal session is forwarded as Authorization: Bearer.</p>
-  <div class="data-scroll"><table class="table table-sm mb-0">
-    <thead><tr><th>When</th><th>Status</th><th>Customer</th><th>MIND account</th><th>Phone numbers</th><th>Channels</th><th>UBoss job</th><th>Voice plan</th><th>Pre-authorized</th></tr></thead>
-    <tbody>
-      <% completed.forEach(function (order) { %>
-        <tr>
-          <td><%= order.at %></td>
-          <td><span class="pill pill-success">Completed</span></td>
-          <td><%= order.businessName || order.email %></td>
-          <td><%= order.account || '' %></td>
-          <td><%= (order.orders || []).flatMap(function (o) { return o.numbers || []; }).join(', ') %></td>
-          <td><%= order.master && order.master.channels != null ? order.master.channels : '' %></td>
-          <td><%= (order.provisionJobs || []).map(function (j) { return j.jobId; }).join(', ') %></td>
-          <td><%= order.addOn || '' %></td>
-          <td><%= order.preauthorized ? 'Yes' : 'No' %></td>
-        </tr>
-      <% }) %>
-      <% if (!completed.length) { %><tr><td colspan="9" class="empty-state">No completed orders.</td></tr><% } %>
-    </tbody>
-  </table></div>
+<% if (String(tests) !== '1' && s.testsLeftOut) { %>
+  <div class="alert alert-warning" role="status"><%= s.testsLeftOut %> test order<%= s.testsLeftOut === 1 ? '' : 's' %> left out of this view. <a href="/portal/orders?<%= filterQuery %><%= filterQuery ? '&' : '' %>tests=1">Include test orders</a></div>
+<% } %>
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card content-card h-100"><div class="card-body">
+    <div class="text-secondary small">Orders completed</div>
+    <div class="kpi-mini"><%= completed.inRange != null ? completed.inRange : rows.filter(function (row) { return present.isFinished(row); }).length %></div>
+    <p class="kpi-sub">In this date range</p>
+    <p class="kpi-sub">All time <%= completed.all != null ? completed.all : '—' %> · Last 7 days <%= completed.last7Days != null ? completed.last7Days : '—' %> · Last 30 days <%= completed.last30Days != null ? completed.last30Days : '—' %></p>
+  </div></div></div>
+  <div class="col-md-3"><div class="card content-card h-100"><div class="card-body">
+    <div class="text-secondary small">In progress</div>
+    <div class="kpi-mini"><%= s.inProgress != null ? s.inProgress : rows.filter(function (row) { return !present.isFinished(row); }).length %></div>
+  </div></div></div>
+  <div class="col-md-3"><button type="button" class="card content-card h-100 kpi-button" id="open-stopped" aria-haspopup="dialog">
+    <div class="card-body">
+      <div class="text-secondary small">Stopped by an error</div>
+      <div class="kpi-mini"><%= s.stoppedByError != null ? s.stoppedByError : stopped.length %></div>
+      <p class="kpi-sub">Open the list</p>
+    </div>
+  </button></div>
+  <div class="col-md-3"><div class="card content-card h-100"><div class="card-body">
+    <div class="text-secondary small">Completion rate</div>
+    <div class="kpi-mini"><%= s.completionRate != null ? s.completionRate + '%' : '—' %></div>
+  </div></div></div>
+</div>
+<form method="get" action="/portal/orders" class="card content-card mb-3" id="order-tools">
+  <div class="card-body">
+    <% if (embed) { %><input type="hidden" name="embed" value="1" /><% } %>
+    <input type="hidden" name="FromDate" value="<%= filter.fromDate %>" />
+    <input type="hidden" name="ToDate" value="<%= filter.toDate %>" />
+    <input type="hidden" name="ProviderCode" value="<%= filter.providerCode %>" />
+    <div class="row g-2 align-items-end">
+      <div class="col-lg-5">
+        <label class="form-label" for="order-q">Search</label>
+        <input class="form-control" id="order-q" name="q" value="<%= orderSearch || '' %>" placeholder="Email, business, account, phone, order #, UBoss job" />
+      </div>
+      <div class="col-md-3 col-lg-2">
+        <label class="form-label" for="order-status">Order status</label>
+        <select class="form-select" id="order-status" name="orderStatus">
+          <option value="" <%= !orderStatus ? 'selected' : '' %>>All</option>
+          <option value="completed" <%= orderStatus === 'completed' ? 'selected' : '' %>>Completed</option>
+          <option value="open" <%= orderStatus === 'open' ? 'selected' : '' %>>Not finished</option>
+        </select>
+      </div>
+      <div class="col-md-4 col-lg-3">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="order-tests" name="tests" value="1" <%= String(tests) === '1' ? 'checked' : '' %> />
+          <label class="form-check-label" for="order-tests">Include test orders</label>
+        </div>
+      </div>
+      <div class="col-lg-2 d-flex gap-2 justify-content-lg-end">
+        <button class="btn btn-primary" type="submit">Apply</button>
+        <a class="btn btn-outline-secondary" href="/api/portal/orders.csv<%= q ? '?' + q : '' %>">CSV</a>
+      </div>
+    </div>
+  </div>
+</form>
+<div class="card content-card d-none" id="uboss-lookup"><div class="card-body">
+  <h2 class="h6">UBoss job lookup</h2>
+  <p class="portal-note mb-2">This UUID is not on an order in the current range. Looking it up live.</p>
+  <div id="uboss-lookup-body"></div>
 </div></div>
+<div class="card content-card"><div class="card-body">
+  <div class="d-flex justify-content-between align-items-baseline gap-2 mb-2">
+    <h2 class="h5 mb-0">Orders</h2>
+    <p class="portal-note mb-0" id="order-count"><%= rows.length %> shown</p>
+  </div>
+  <div class="data-scroll">
+    <table class="table table-sm mb-0" id="orders-table">
+      <thead><tr><th>When</th><th>Status</th><th>Customer</th><th>MIND account</th><th>Phone numbers</th><th>Channels</th><th>UBoss job</th><th>Voice plan</th><th>Pre-authorized</th></tr></thead>
+      <tbody>
+        <% rows.forEach(function (order, index) {
+          const meta = present.statusMeta(order.status);
+          const numbers = present.formatNumberList(present.collectNumbers(order));
+          const plan = present.voicePlan(order);
+          const auth = present.preauth(order);
+          const jobList = present.jobs(order);
+          const channelCount = present.channels(order);
+          const blob = (present.orderSearchBlob(order) + ' ' + present.collectNumbers(order).map(present.digitsOnly).join(' ')).toLowerCase();
+        %>
+          <tr class="order-row" data-index="<%= index %>" data-status="<%= present.isFinished(order) ? 'completed' : 'open' %>" data-search="<%= blob %>" tabindex="0">
+            <td><%= present.formatWhen(order.at) %></td>
+            <td>
+              <span class="pill <%= meta[1] %>"><%= meta[0] %></span>
+              <% if (order.test) { %><span class="pill pill-warning" title="<%= order.testReason || 'Test order' %>">Test</span><% } %>
+            </td>
+            <td><div><%= order.businessName || '—' %></div><div class="portal-note"><%= order.email %></div></td>
+            <td><%= order.account || '—' %></td>
+            <td title="<%= numbers.all %>"><%= numbers.text || '—' %></td>
+            <td><%= channelCount == null ? '—' : channelCount %></td>
+            <td>
+              <% if (jobList.length) { %>
+                <code class="job-id"><%= jobList[0].short %></code>
+                <% if (jobList[0].status) { %><span class="portal-note"><%= jobList[0].status %></span><% } %>
+                <% if (jobList.length > 1) { %><span class="portal-note">+<%= jobList.length - 1 %> more</span><% } %>
+              <% } else { %>—<% } %>
+            </td>
+            <td>
+              <% if (plan.kind === 'added') { %><span class="pill pill-success">Added</span><% if (plan.name) { %><div class="portal-note"><%= plan.name %></div><% } %>
+              <% } else if (plan.kind === 'missing') { %><span class="pill pill-danger">Missing</span>
+              <% } else { %><span class="pill pill-warning">Pending</span><% } %>
+            </td>
+            <td><%= auth.text %><% if (auth.card) { %><div class="portal-note"><%= auth.card %></div><% } %></td>
+          </tr>
+        <% }) %>
+        <% if (!rows.length) { %><tr class="order-empty"><td colspan="9" class="empty-state">No orders for these filters.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+  <p class="empty-state d-none mb-0" id="order-none">No orders match this search.</p>
+</div></div>
+<div class="slide-drawer" id="order-drawer" hidden>
+  <div class="slide-backdrop" data-close="order-drawer"></div>
+  <aside class="slide-panel" role="dialog" aria-modal="true" aria-labelledby="order-drawer-title">
+    <div class="slide-head">
+      <h2 class="h5 mb-0" id="order-drawer-title">Order</h2>
+      <button type="button" class="btn btn-outline-secondary btn-sm" data-close="order-drawer">Close</button>
+    </div>
+    <div class="slide-body" id="order-drawer-body"></div>
+  </aside>
+</div>
+<div class="slide-drawer" id="stopped-drawer" hidden>
+  <div class="slide-backdrop" data-close="stopped-drawer"></div>
+  <aside class="slide-panel" role="dialog" aria-modal="true" aria-labelledby="stopped-drawer-title">
+    <div class="slide-head">
+      <h2 class="h5 mb-0" id="stopped-drawer-title">Stopped by an error</h2>
+      <button type="button" class="btn btn-outline-secondary btn-sm" data-close="stopped-drawer">Close</button>
+    </div>
+    <div class="slide-body">
+      <% if (!stopped.length) { %><p class="empty-state">No stopped orders in this range.</p><% } %>
+      <% stopped.forEach(function (row) { %>
+        <a class="stopped-row" href="/portal/errors?<%= filterQuery %><%= filterQuery ? '&' : '' %>customer=<%= encodeURIComponent(row.email || row.businessName || '') %>">
+          <strong><%= row.businessName || row.email %></strong>
+          <span class="portal-note"><%= row.email %><% if (row.account) { %> · <%= row.account %><% } %></span>
+          <span><%= row.detail || '' %></span>
+        </a>
+      <% }) %>
+    </div>
+  </aside>
+</div>
+<script type="application/json" id="orders-boot"><%- JSON.stringify({ rows, errorsBase: '/portal/errors' + (filterQuery ? '?' + filterQuery + '&' : '?') }).replace(/</g, '\\u003c') %></script>

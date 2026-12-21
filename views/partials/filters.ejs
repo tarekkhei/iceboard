@@ -4,6 +4,11 @@
   <% if (typeof system !== 'undefined' && system) { %><input type="hidden" name="system" value="<%= system %>" /><% } %>
   <% if (typeof severity !== 'undefined' && severity) { %><input type="hidden" name="severity" value="<%= severity %>" /><% } %>
   <% if (typeof interval !== 'undefined' && interval) { %><input type="hidden" name="interval" value="<%= interval %>" /><% } %>
+  <% if (typeof tests !== 'undefined' && String(tests) === '1') { %><input type="hidden" name="tests" value="1" /><% } %>
+  <% if (typeof orderSearch !== 'undefined' && orderSearch) { %><input type="hidden" name="q" value="<%= orderSearch %>" /><% } %>
+  <% if (typeof orderStatus !== 'undefined' && orderStatus) { %><input type="hidden" name="orderStatus" value="<%= orderStatus %>" /><% } %>
+  <% if (typeof source !== 'undefined' && source) { %><input type="hidden" name="source" value="<%= source %>" /><% } %>
+  <% if (typeof customer !== 'undefined' && customer) { %><input type="hidden" name="customer" value="<%= customer %>" /><% } %>
   <div class="filter-bar-main">
     <fieldset class="division-switch">
       <legend>Division</legend>
