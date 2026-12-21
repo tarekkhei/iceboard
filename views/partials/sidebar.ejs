@@ -79,11 +79,7 @@
     <a class="nav-link <%= on('admin-settings') %>" <%- current('admin-settings') %> href="<%= href('/admin/settings') %>"><span class="nav-text">Settings</span></a>
   </nav>
   <div class="sidebar-foot">
-    <% if (typeof dataMode !== 'undefined' && dataMode === 'mock') { %>
-      <span class="mode-pill mode-pill-sample"><span class="mode-label">Sample data</span></span>
-    <% } else { %>
-      <span class="mode-pill mode-pill-live"><span class="mode-label">Live</span></span>
-    <% } %>
+    <span class="mode-pill mode-pill-<%= typeof runtimeStatus !== 'undefined' ? runtimeStatus : 'live' %>"><span class="mode-label"><%= typeof runtimeStatusLabel !== 'undefined' ? runtimeStatusLabel : 'Live' %></span></span>
     <span class="sidebar-version">v<%= version %></span>
   </div>
 </aside>

@@ -138,6 +138,47 @@ test('mock auth serves orders and servicenow without calling live services', asy
   }
 });
 
+test('mixed mock data and gateway auth labels wireless pages as sample and portal pages as live', async () => {
+  const ctx = await start({
+    authMode: 'gateway',
+    dataMode: 'mock',
+    env: { REPORTS_TOKEN: 'reports-secret' },
+    hooks: {
+      validateToken: async (token) => {
+        if (token === 'live-admin') return { ok: true, email: 'jerwin@iristel.com', isAdmin: true, staff: true };
+        return { ok: false, reason: 'invalid' };
+      },
+      fetch: async (url) => {
+        const href = String(url);
+        if (href.includes('/api/admin/orders')) return jsonResponse({ completed: [], open: [] });
+        if (href.includes('/api/admin/summary')) return jsonResponse({ completed: { all: 0, inRange: 0, last7Days: 0, last30Days: 0 }, inProgress: 0, stoppedByError: 0, completionRate: 0, stopped: [] });
+        if (href.includes('/reports/servicenow/cases/list')) return jsonResponse({ cases: [] });
+        if (href.includes('/reports/servicenow/daily')) return jsonResponse({ agents: [], team: {} });
+        if (href.includes('/reports/servicenow/cases')) return jsonResponse({ series: [], totals: {}, durations_hours: {}, backlog: {} });
+        return jsonResponse({});
+      }
+    }
+  });
+  try {
+    const headers = { Authorization: 'Bearer live-admin', Accept: 'text/html' };
+    const home = await (await get(ctx.base, '/', headers)).text();
+    const orders = await (await get(ctx.base, '/portal/orders', headers)).text();
+    const errors = await (await get(ctx.base, '/portal/errors', headers)).text();
+    const snow = await (await get(ctx.base, '/portal/servicenow', headers)).text();
+    const admin = await (await get(ctx.base, '/admin/settings', headers)).text();
+    assert.match(home, /class="sample-pill">SAMPLE DATA</);
+    assert.doesNotMatch(home, /mode-pill-live">LIVE</);
+    for (const html of [orders, errors, snow, admin]) {
+      assert.match(html, /mode-pill-live">LIVE</);
+      assert.doesNotMatch(html, /sample-pill/);
+      assert.match(html, /Live · Wireless sample/);
+    }
+    assert.match(home, /Live · Wireless sample/);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test('DATA_MODE=mock still calls live ordering and ServiceNow when auth is gateway', async () => {
   const calls = [];
   const ctx = await start({

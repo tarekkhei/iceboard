@@ -348,6 +348,13 @@ a:hover { color: var(--ir-royal); }
   color: var(--ir-success);
 }
 
+.mode-pill-mixed {
+  background: #F4FAFE;
+  color: #0B1F3A;
+  letter-spacing: 0.03em;
+  white-space: normal;
+}
+
 .sidebar-backdrop {
   position: fixed;
   inset: 0;

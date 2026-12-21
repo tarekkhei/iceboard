@@ -39,7 +39,7 @@
               <h1><%= title %></h1>
             </div>
             <div class="header-actions">
-              <% if (typeof dataMode !== 'undefined' && dataMode === 'mock') { %><span class="sample-pill">Sample data</span><% } %>
+              <% if (typeof pageSample !== 'undefined' && pageSample) { %><span class="sample-pill">SAMPLE DATA</span><% } else { %><span class="mode-pill mode-pill-live">LIVE</span><% } %>
               <% if (providerName) { %><span class="badge"><%= providerName %></span><% } %>
               <% if (email) { %><span class="badge"><%= email %></span><% } %>
               <span class="badge">v<%= version %></span>
