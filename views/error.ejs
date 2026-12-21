@@ -1,8 +1,22 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Error</title></head>
-<body style="font-family:Segoe UI,sans-serif;background:#f4f7fb;color:#132033;padding:2rem">
-  <h1>Dashboard error</h1>
-  <p><%= message %></p>
-  <% if (detail) { %><p><code><%= detail %></code></p><% } %>
-  <p><a href="/dashboard">Back to the dashboard</a></p>
-</body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard error · Iristel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;700&family=Ubuntu:wght@400;500&display=swap" />
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body class="gate">
+  <main class="gate-card">
+    <div class="brand-logo"><img src="/img/iristel-logo-full-colour-351x100.png" alt="Iristel" width="160" height="46" /></div>
+    <p class="header-eyebrow">Iristel · Unified Services</p>
+    <h1>Dashboard error</h1>
+    <p><%= message %></p>
+    <% if (detail) { %><p><code><%= detail %></code></p><% } %>
+    <p><a href="/dashboard">Back to the dashboard</a></p>
+  </main>
+</body>
+</html>

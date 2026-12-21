@@ -6,20 +6,20 @@
 </div>
 <div class="card content-card mb-3"><div class="card-body">
   <div class="d-flex justify-content-between"><h2 class="h5">Locked accounts</h2></div>
-  <table class="table table-sm" id="locked-table"><thead><tr><th>Email</th><th>Failures</th><th>Last IP</th><th>Locked until</th><th></th></tr></thead>
+  <div class="data-scroll"><table class="table table-sm mb-0" id="locked-table"><thead><tr><th>Email</th><th>Failures</th><th>Last IP</th><th>Locked until</th><th></th></tr></thead>
     <tbody>
       <% locks.forEach(function (row) { %>
         <tr><td><%= row.email %></td><td><%= row.failures %></td><td><%= row.lastIp %></td><td><%= row.lockedUntil %></td><td><button class="btn btn-sm btn-outline-primary unlock" data-email="<%= row.email %>" type="button">Unlock</button></td></tr>
       <% }) %>
-      <% if (!locks.length) { %><tr><td colspan="5" class="text-secondary">No locked accounts.</td></tr><% } %>
+      <% if (!locks.length) { %><tr><td colspan="5" class="empty-state">No locked accounts.</td></tr><% } %>
     </tbody>
-  </table>
+  </table></div>
 </div></div>
 <div class="card content-card mb-3"><div class="card-body">
   <div class="d-flex justify-content-between align-items-center"><h2 class="h5">Audit log</h2><a class="btn btn-outline-success btn-sm" href="/api/portal/admin/audit.csv<%= q %>">Export CSV</a></div>
-  <table class="table table-sm"><thead><tr><th>When</th><th>Event</th><th>Email</th><th>IP</th><th>Outcome</th><th>Detail</th></tr></thead>
-    <tbody><% rows.forEach(function (row) { %><tr><td><%= row.at %></td><td><%= row.event %></td><td><%= row.email %></td><td><%= row.ip %></td><td><%= row.outcome %></td><td><%= row.detail %></td></tr><% }) %></tbody>
-  </table>
+  <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>When</th><th>Event</th><th>Email</th><th>IP</th><th>Outcome</th><th>Detail</th></tr></thead>
+    <tbody><% rows.forEach(function (row) { %><tr><td><%= row.at %></td><td><%= row.event %></td><td><%= row.email %></td><td><%= row.ip %></td><td><% const denied = String(row.outcome || '').toLowerCase().indexOf('deny') >= 0 || String(row.outcome || '').toLowerCase().indexOf('fail') >= 0; %><span class="pill <%= denied ? 'pill-danger' : 'pill-info' %>"><%= row.outcome %></span></td><td><%= row.detail %></td></tr><% }) %></tbody>
+  </table></div>
 </div></div>
 <div class="row g-3">
   <div class="col-lg-6"><div class="card content-card"><div class="card-body">

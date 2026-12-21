@@ -16,8 +16,8 @@
   const trends = document.getElementById('trends-boot');
   if (trends && window.IceDashboard) {
     const payload = JSON.parse(trends.textContent);
-    window.IceDashboard.renderLineChart('trend-activations', payload.activations, '#1a6f9a');
-    window.IceDashboard.renderLineChart('trend-cancellations', payload.cancellations, '#c0392b');
-    window.IceDashboard.renderLineChart('trend-net', payload.net, '#1e8449');
+    window.IceDashboard.renderLineChart('trend-activations', payload.activations, '#004A9F');
+    window.IceDashboard.renderLineChart('trend-cancellations', payload.cancellations, '#D1155A');
+    window.IceDashboard.renderLineChart('trend-net', payload.net, '#12B76A');
   }
 })();
