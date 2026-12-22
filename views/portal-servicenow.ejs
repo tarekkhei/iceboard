@@ -1,37 +1,156 @@
-<%- include('partials/filters', { action: '/portal/servicenow' }) %>
-<% const d = report || {}; const totals = d.totals || {}; const hours = d.durations_hours || {}; const resolve = hours.resolve || {}; const close = hours.close || {}; %>
-<form method="get" class="mb-3" action="/portal/servicenow">
+<% const d = report || {}; const totals = d.totals || {}; const hours = d.durations_hours || {}; const resolveHours = hours.resolve || {}; const closeHours = hours.close || {}; const backlog = d.backlog || {}; const portalCount = (d.customer_portal || {}).count; const queue = (caseList && (caseList.cases || caseList.rows)) || []; const listTotals = (caseList && caseList.totals) || {}; const dayTotals = (daily && daily.totals) || {}; const teams = (daily && daily.teams) || []; %>
+<form method="get" class="mb-3 d-flex flex-wrap gap-2 align-items-end" action="/portal/servicenow">
   <% if (embed) { %><input type="hidden" name="embed" value="1" /><% } %>
   <input type="hidden" name="FromDate" value="<%= filter.fromDate %>" />
   <input type="hidden" name="ToDate" value="<%= filter.toDate %>" />
-  <label class="form-label" for="interval">Interval</label>
-  <select class="form-select w-auto d-inline-block" id="interval" name="interval" onchange="this.form.submit()">
-    <% ['day','week','month'].forEach(function (value) { %><option value="<%= value %>" <%= interval === value ? 'selected' : '' %>><%= value %></option><% }) %>
-  </select>
+  <div>
+    <label class="form-label" for="interval">Interval</label>
+    <select class="form-select w-auto" id="interval" name="interval" onchange="this.form.submit()">
+      <% ['day','week','month'].forEach(function (value) { %><option value="<%= value %>" <%= interval === value ? 'selected' : '' %>><%= value %></option><% }) %>
+    </select>
+  </div>
+  <% if (d.generated_at || d.source) { %>
+    <span class="pill pill-info"><%= d.source || 'ServiceNow' %> · <%= present.formatWhen(d.generated_at) %></span>
+  <% } %>
 </form>
+<% if (d.stale || d.truncated) { %>
+  <div class="alert alert-warning" role="status">
+    <% if (d.stale) { %>This ServiceNow snapshot is stale. <% } %>
+    <% if (d.truncated) { %>The result set was truncated.<% } %>
+  </div>
+<% } %>
 <% if (upstreamStatus && upstreamStatus >= 400) { %><div class="alert alert-warning">ServiceNow report returned HTTP <%= upstreamStatus %>. <%= d.message || d.error || '' %></div><% } %>
-<div class="row g-2 mb-3">
-  <% [['Created', totals.created], ['Resolved', totals.resolved], ['Closed', totals.closed], ['Active now', totals.open_now], ['Time to resolve (h)', resolve.median], ['Time to close (h)', close.median]].forEach(function (tile) { %>
-    <div class="col-md-2"><div class="card content-card"><div class="card-body"><div class="text-secondary small"><%= tile[0] %></div><div class="kpi-mini"><%= tile[1] == null ? '—' : tile[1] %></div></div></div></div>
-  <% }) %>
-</div>
-<div class="card content-card mb-3"><div class="card-body">
-  <h2 class="h5">Cases by period</h2>
-  <p class="portal-note">Data comes from the Iris reports service (<code>/reports/servicenow/cases</code>) using REPORTS_TOKEN on this server. The browser never sees that token.</p>
-  <table class="table table-sm"><thead><tr><th>Period</th><th>Created</th><th>Resolved</th><th>Closed</th><th>Opened by Iris</th></tr></thead>
-    <tbody>
-      <% (d.series || []).forEach(function (row) { %><tr><td><%= row.period %><%= row.partial ? ' (partial)' : '' %></td><td><%= row.created %></td><td><%= row.resolved %></td><td><%= row.closed %></td><td><%= row.iris_created %></td></tr><% }) %>
-    </tbody>
-  </table>
-</div></div>
-<div class="row g-3">
-  <div class="col-md-6"><div class="card content-card"><div class="card-body">
-    <h2 class="h6">By reason</h2>
-    <% Object.keys(d.by_reason || {}).forEach(function (key) { %><div class="d-flex justify-content-between"><span><%= key === '(none)' ? 'Not set' : key %></span><strong><%= d.by_reason[key] %></strong></div><% }) %>
-  </div></div></div>
-  <div class="col-md-6"><div class="card content-card"><div class="card-body">
-    <h2 class="h6">Active backlog</h2>
-    <% const backlog = d.backlog || {}; %>
-    <% Object.keys(backlog.by_state || {}).forEach(function (key) { %><div class="d-flex justify-content-between"><span><%= key %></span><strong><%= backlog.by_state[key] %></strong></div><% }) %>
-  </div></div></div>
-</div>
+<ul class="nav portal-tabs mb-3">
+  <li class="nav-item"><a class="nav-link active" href="#sn-overview">Overview</a></li>
+  <li class="nav-item"><a class="nav-link" href="#sn-queue">Recent cases</a></li>
+  <li class="nav-item"><a class="nav-link" href="#sn-daily">Daily team</a></li>
+</ul>
+<section id="sn-overview">
+  <div class="row g-3 mb-3">
+    <% [['Created', totals.created, ''], ['Resolved', totals.resolved, ''], ['Closed', totals.closed, ''], ['Active now', totals.open_now, '']].forEach(function (tile) { %>
+      <div class="col-6 col-lg-3"><div class="card content-card h-100"><div class="card-body"><div class="text-secondary small"><%= tile[0] %></div><div class="kpi-mini"><%= tile[1] == null ? '—' : tile[1] %></div></div></div></div>
+    <% }) %>
+    <div class="col-6 col-lg-3"><div class="card content-card h-100"><div class="card-body">
+      <div class="text-secondary small">Time to resolve</div>
+      <div class="kpi-mini"><%= resolveHours.median == null ? '—' : resolveHours.median + 'h' %></div>
+      <p class="kpi-sub">Avg <%= resolveHours.avg == null ? '—' : resolveHours.avg + 'h' %> · n=<%= resolveHours.n == null ? '—' : resolveHours.n %></p>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card content-card h-100"><div class="card-body">
+      <div class="text-secondary small">Time to close</div>
+      <div class="kpi-mini"><%= closeHours.median == null ? '—' : closeHours.median + 'h' %></div>
+      <p class="kpi-sub">Avg <%= closeHours.avg == null ? '—' : closeHours.avg + 'h' %> · n=<%= closeHours.n == null ? '—' : closeHours.n %></p>
+    </div></div></div>
+  </div>
+  <div class="card content-card mb-3"><div class="card-body">
+    <h2 class="h5">Cases by period</h2>
+    <p class="portal-note">Loaded from <code>/reports/servicenow/cases</code> with REPORTS_TOKEN. The browser never sees that token.</p>
+    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Period</th><th>Created</th><th>Resolved</th><th>Closed</th></tr></thead>
+      <tbody>
+        <% (d.series || []).forEach(function (row) { %><tr><td><%= row.period %><%= row.partial ? ' (partial)' : '' %></td><td><%= row.created %></td><td><%= row.resolved %></td><td><%= row.closed %></td></tr><% }) %>
+        <% if (!(d.series || []).length) { %><tr><td colspan="4" class="empty-state">No periods in this range.</td></tr><% } %>
+      </tbody>
+    </table></div>
+  </div></div>
+  <div class="row g-3 mb-4">
+    <div class="col-md-6 col-xl-4"><div class="card content-card h-100"><div class="card-body">
+      <h2 class="h6">By reason</h2>
+      <% Object.keys(d.by_reason || {}).forEach(function (key) { %><div class="d-flex justify-content-between"><span><%= key === '(none)' ? 'Not set' : key %></span><strong><%= d.by_reason[key] %></strong></div><% }) %>
+    </div></div></div>
+    <div class="col-md-6 col-xl-4"><div class="card content-card h-100"><div class="card-body">
+      <h2 class="h6">By contact type</h2>
+      <% Object.keys(d.by_contact_type || {}).forEach(function (key) { %><div class="d-flex justify-content-between"><span><%= key %></span><strong><%= d.by_contact_type[key] %></strong></div><% }) %>
+      <p class="portal-note mt-2 mb-0">Customer portal <%= portalCount == null ? '—' : portalCount %></p>
+    </div></div></div>
+    <div class="col-md-6 col-xl-4"><div class="card content-card h-100"><div class="card-body">
+      <h2 class="h6">Backlog by priority</h2>
+      <% Object.keys(backlog.by_priority || {}).forEach(function (key) { %><div class="d-flex justify-content-between"><span><%= key %></span><strong><%= backlog.by_priority[key] %></strong></div><% }) %>
+    </div></div></div>
+    <div class="col-md-6"><div class="card content-card h-100"><div class="card-body">
+      <h2 class="h6">Active backlog by state</h2>
+      <% Object.keys(backlog.by_state || {}).forEach(function (key) { %><div class="d-flex justify-content-between"><span><%= key %></span><strong><%= backlog.by_state[key] %></strong></div><% }) %>
+    </div></div></div>
+    <div class="col-md-6"><div class="card content-card h-100"><div class="card-body">
+      <h2 class="h6">Backlog by state × priority</h2>
+      <table class="table table-sm mb-0"><thead><tr><th>State</th><th>Priority</th><th class="text-end">Count</th></tr></thead>
+        <tbody>
+          <% (backlog.by_state_priority || []).forEach(function (row) { %><tr><td><%= row.state %></td><td><%= row.priority %></td><td class="text-end"><%= row.count %></td></tr><% }) %>
+          <% if (!(backlog.by_state_priority || []).length) { %><tr><td colspan="3" class="empty-state">No backlog mix.</td></tr><% } %>
+        </tbody>
+      </table>
+    </div></div></div>
+  </div>
+</section>
+<section id="sn-queue" class="mb-4">
+  <div class="card content-card"><div class="card-body">
+    <h2 class="h5">Recent cases queue</h2>
+    <p class="portal-note">From <code>/reports/servicenow/cases/list</code>.</p>
+    <% if (caseList && (caseList.stale || caseList.truncated)) { %>
+      <div class="alert alert-warning" role="status">
+        <% if (caseList.stale) { %>This case list is stale. <% } %>
+        <% if (caseList.truncated) { %>The case list was truncated.<% } %>
+      </div>
+    <% } %>
+    <% if (listStatus && listStatus >= 400) { %><div class="alert alert-warning">Case list returned HTTP <%= listStatus %>.</div><% } %>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <span class="pill pill-info">Cases <%= listTotals.cases == null ? queue.length : listTotals.cases %></span>
+      <span class="pill pill-warning">Unassigned <%= listTotals.unassigned == null ? '—' : listTotals.unassigned %></span>
+      <span class="pill pill-warning">No team <%= listTotals.no_team == null ? '—' : listTotals.no_team %></span>
+    </div>
+    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Case</th><th>Opened</th><th>State</th><th>Priority</th><th>Source</th><th>Team</th><th>Assigned</th><th>Category</th></tr></thead>
+      <tbody>
+        <% queue.forEach(function (row) {
+          const category = [row.category, row.subcategory].filter(Boolean).join(' · ') || row.short_description || '';
+        %>
+          <tr>
+            <td><% if (row.link) { %><a href="<%= row.link %>" target="_blank" rel="noopener"><%= row.number || row.case || 'Case' %></a><% } else { %><%= row.number || row.case || '' %><% } %></td>
+            <td><%= present.formatWhen(row.created_at || row.opened_at || row.opened) %></td>
+            <td><%= row.state || '' %></td>
+            <td><%= row.priority_label || row.priority || '' %></td>
+            <td><%= row.source || row.contact_type || '' %></td>
+            <td><%= row.team && row.team.name ? row.team.name : 'Unassigned' %></td>
+            <td><%= row.assigned_to || 'Unassigned' %></td>
+            <td><%= category %></td>
+          </tr>
+        <% }) %>
+        <% if (!queue.length) { %><tr><td colspan="8" class="empty-state">No recent cases.</td></tr><% } %>
+      </tbody>
+    </table></div>
+  </div></div>
+</section>
+<section id="sn-daily">
+  <div class="card content-card"><div class="card-body">
+    <h2 class="h5">Daily team and agent status</h2>
+    <p class="portal-note">From <code>/reports/servicenow/daily</code><% if (daily && daily.date) { %> · <%= daily.date %><% } %><% if (daily && daily.tz) { %> · <%= daily.tz %><% } %>.</p>
+    <% if (daily && daily.truncated) { %><div class="alert alert-warning" role="status">The daily snapshot was truncated.</div><% } %>
+    <% if (dailyStatus && dailyStatus >= 400) { %><div class="alert alert-warning">Daily status returned HTTP <%= dailyStatus %>.</div><% } %>
+    <div class="row g-2 mb-3">
+      <% [['Open', dayTotals.open], ['New', dayTotals.new], ['Waiting info', dayTotals.waiting_info], ['Resolved', dayTotals.resolved], ['Closed', dayTotals.closed]].forEach(function (tile) { %>
+        <div class="col-6 col-md"><div class="text-secondary small"><%= tile[0] %></div><div class="kpi-mini"><%= tile[1] == null ? '—' : tile[1] %></div></div>
+      <% }) %>
+    </div>
+    <% if (!teams.length) { %><p class="empty-state mb-0">No team status.</p><% } %>
+    <% teams.forEach(function (team) { %>
+      <div class="team-block">
+        <div class="d-flex flex-wrap justify-content-between gap-2 align-items-baseline">
+          <h3 class="h6 mb-0"><%= team.name || 'Unassigned' %></h3>
+          <p class="portal-note mb-0">Open <%= team.open == null ? '—' : team.open %> · New <%= team.new == null ? '—' : team.new %> · Waiting info <%= team.waiting_info == null ? '—' : team.waiting_info %> · Resolved <%= team.resolved == null ? '—' : team.resolved %> · Closed <%= team.closed == null ? '—' : team.closed %></p>
+        </div>
+        <div class="data-scroll mt-2"><table class="table table-sm mb-0"><thead><tr><th>Agent</th><th class="text-end">Open</th><th class="text-end">New</th><th class="text-end">Waiting info</th><th class="text-end">Resolved</th><th class="text-end">Closed</th></tr></thead>
+          <tbody>
+            <% (team.agents || []).forEach(function (agent) { %>
+              <tr>
+                <td><%= agent.name || 'Unassigned' %></td>
+                <td class="text-end"><%= agent.open == null ? '—' : agent.open %></td>
+                <td class="text-end"><%= agent.new == null ? '—' : agent.new %></td>
+                <td class="text-end"><%= agent.waiting_info == null ? '—' : agent.waiting_info %></td>
+                <td class="text-end"><%= agent.resolved == null ? '—' : agent.resolved %></td>
+                <td class="text-end"><%= agent.closed == null ? '—' : agent.closed %></td>
+              </tr>
+            <% }) %>
+            <% if (!(team.agents || []).length) { %><tr><td colspan="6" class="empty-state">No agents on this team.</td></tr><% } %>
+          </tbody>
+        </table></div>
+      </div>
+    <% }) %>
+  </div></div>
+</section>

@@ -8,12 +8,12 @@
     <input type="hidden" name="isActive" value="true" />
     <div class="col-md-2"><button class="btn btn-primary" type="submit">Add</button></div>
   </form>
-  <table class="table table-sm"><thead><tr><th>Pattern</th><th>Status</th><th></th></tr></thead>
+  <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Pattern</th><th>Status</th><th></th></tr></thead>
     <tbody>
       <% rules.forEach(function (rule) { %>
         <tr>
           <td><code><%= rule.pattern %></code></td>
-          <td><%= rule.isActive ? 'Active' : 'Inactive' %></td>
+          <td><% if (rule.isActive) { %><span class="pill pill-success">Active</span><% } else { %><span class="pill pill-warning">Inactive</span><% } %></td>
           <td class="text-end">
             <form method="post" action="/admin/account-exclusions/<%= rule.id %>/toggle" class="d-inline"><button class="btn btn-sm btn-outline-secondary" type="submit"><%= rule.isActive ? 'Disable' : 'Enable' %></button></form>
             <form method="post" action="/admin/account-exclusions/<%= rule.id %>/delete" class="d-inline"><button class="btn btn-sm btn-outline-danger" type="submit">Delete</button></form>
@@ -21,5 +21,5 @@
         </tr>
       <% }) %>
     </tbody>
-  </table>
+  </table></div>
 </div></div>

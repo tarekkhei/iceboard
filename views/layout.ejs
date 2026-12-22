@@ -3,43 +3,58 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title><%= title %> - Wireless</title>
+  <title><%= title %> · Iristel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Ubuntu:wght@300;400;500;700&display=swap" />
   <link rel="stylesheet" href="/lib/bootstrap/dist/css/bootstrap.min.css" />
   <link rel="stylesheet" href="/css/app.css" />
   <link rel="stylesheet" href="/css/portal.css" />
 </head>
-<body class="app-shell">
+<body class="app-shell<%= embed ? ' is-embed' : '' %>">
+  <a class="skip-link" href="#main">Skip to content</a>
   <div id="loading-overlay" class="loading-overlay d-none" aria-live="polite" aria-busy="true">
-    <div class="spinner-border text-light" role="status"><span class="visually-hidden">Loading…</span></div>
+    <div class="spinner-border" role="status"><span class="visually-hidden">Loading…</span></div>
   </div>
-  <button type="button" class="btn btn-dark sidebar-toggle d-lg-none" id="sidebar-toggle" aria-controls="sidebar" aria-expanded="false">Menu</button>
+  <button type="button" class="sidebar-toggle d-lg-none" id="sidebar-toggle" aria-controls="sidebar" aria-expanded="false">Menu</button>
   <div class="app-frame">
     <%- include('partials/sidebar') %>
+    <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
     <div class="app-main">
-      <header class="app-header sticky-top">
-        <div>
-          <p class="header-eyebrow mb-0">Wireless Dashboard · Internal · Work VPN</p>
-          <h1 class="h4 mb-0"><%= title %></h1>
-        </div>
-        <div class="header-actions">
-          <span class="badge text-bg-light border">v<%= version %></span>
-          <% if (providerName) { %><span class="badge text-bg-secondary"><%= providerName %></span><% } %>
-          <% if (email) { %><span class="badge text-bg-light border"><%= email %></span><% } %>
+      <header class="app-header">
+        <div class="page-wrap">
+          <div class="app-header-row">
+            <div>
+              <% if (breadcrumbs && breadcrumbs.length) { %>
+                <nav aria-label="breadcrumb">
+                  <ol class="breadcrumb">
+                    <% breadcrumbs.forEach(function (crumb) { %>
+                      <% if (crumb[1]) { %><li class="breadcrumb-item"><a href="<%= crumb[1] %><%= filterQuery ? '?' + filterQuery : '' %>"><%= crumb[0] %></a></li>
+                      <% } else { %><li class="breadcrumb-item active" aria-current="page"><%= crumb[0] %></li><% } %>
+                    <% }) %>
+                  </ol>
+                </nav>
+              <% } %>
+              <p class="header-eyebrow">Iristel · Unified Services Dashboard</p>
+              <h1><%= title %></h1>
+            </div>
+            <div class="header-actions">
+              <% if (typeof pageSample !== 'undefined' && pageSample) { %><span class="sample-pill">SAMPLE DATA</span><% } else { %><span class="mode-pill mode-pill-live">LIVE</span><% } %>
+              <% if (providerName) { %><span class="badge"><%= providerName %></span><% } %>
+              <% if (email) { %><span class="badge"><%= email %></span><% } %>
+              <span class="badge">v<%= version %></span>
+            </div>
+          </div>
+          <% if (typeof filter !== 'undefined' && filter) { %>
+            <%- include('partials/filters', { action: filterAction || '' }) %>
+          <% } %>
         </div>
       </header>
-      <main class="app-content">
-        <% if (breadcrumbs && breadcrumbs.length) { %>
-          <nav aria-label="breadcrumb" class="mb-3">
-            <ol class="breadcrumb">
-              <% breadcrumbs.forEach(function (crumb) { %>
-                <% if (crumb[1]) { %><li class="breadcrumb-item"><a href="<%= crumb[1] %><%= filterQuery ? '?' + filterQuery : '' %>"><%= crumb[0] %></a></li>
-                <% } else { %><li class="breadcrumb-item active" aria-current="page"><%= crumb[0] %></li><% } %>
-              <% }) %>
-            </ol>
-          </nav>
-        <% } %>
-        <div id="alert-host" class="d-none alert alert-danger" role="alert"></div>
-        <%- body %>
+      <main id="main" class="app-content">
+        <div class="page-wrap">
+          <div id="alert-host" class="d-none alert alert-danger" role="alert"></div>
+          <%- body %>
+        </div>
       </main>
     </div>
   </div>
@@ -48,6 +63,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="/js/page-busy.js"></script>
   <script src="/js/app.js"></script>
   <script src="/js/boot.js"></script>
   <script src="/js/embed.js"></script>

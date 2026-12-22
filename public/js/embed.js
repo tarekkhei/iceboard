@@ -1,4 +1,9 @@
 (() => {
+  try {
+    if (new URLSearchParams(location.search).get('embed') === '1') {
+      document.body.classList.add('is-embed');
+    }
+  } catch (e) { /* keep the server-rendered embed class */ }
   function postHeight() {
     if (window.parent === window) return;
     const height = Math.max(

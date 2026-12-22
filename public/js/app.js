@@ -4,45 +4,188 @@
   const sidebar = document.getElementById("sidebar");
   const toggle = document.getElementById("sidebar-toggle");
   const collapse = document.getElementById("sidebar-collapse");
+  const backdrop = document.getElementById("sidebar-backdrop");
   const overlay = document.getElementById("loading-overlay");
 
+  function setSidebarOpen(open) {
+    sidebar?.classList.toggle("open", open);
+    toggle?.setAttribute("aria-expanded", String(open));
+    if (backdrop) backdrop.hidden = !open;
+  }
+
   toggle?.addEventListener("click", () => {
-    sidebar?.classList.toggle("open");
-    const open = sidebar?.classList.contains("open") ?? false;
-    toggle.setAttribute("aria-expanded", String(open));
+    setSidebarOpen(!sidebar?.classList.contains("open"));
+  });
+
+  backdrop?.addEventListener("click", () => setSidebarOpen(false));
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") setSidebarOpen(false);
   });
 
   collapse?.addEventListener("click", () => {
     sidebar?.classList.toggle("collapsed");
   });
 
+  function inPageHash(link) {
+    const href = link.getAttribute("href") || "";
+    if (window.IcePageBusy) return window.IcePageBusy.isInPageHash(href, window.location.pathname + window.location.search);
+    return href.trim().charAt(0) === "#";
+  }
+
+  function activatePortalTab(link) {
+    const tabs = link.closest(".portal-tabs");
+    if (!tabs) return;
+    tabs.querySelectorAll(".nav-link").forEach((item) => item.classList.toggle("active", item === link));
+    const href = link.getAttribute("href") || "";
+    const id = href.slice(href.indexOf("#") + 1);
+    const target = id ? document.getElementById(id) : null;
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (href.startsWith("#") && window.location.hash !== href) {
+      history.pushState(null, "", href);
+    }
+  }
+
+  function syncPortalTabFromHash() {
+    const hash = window.location.hash;
+    if (!hash || hash === "#") return;
+    const link = [...document.querySelectorAll(".portal-tabs a.nav-link")].find((item) => item.getAttribute("href") === hash);
+    if (!link) return;
+    link.closest(".portal-tabs")?.querySelectorAll(".nav-link").forEach((item) => {
+      item.classList.toggle("active", item === link);
+    });
+  }
+
   document.querySelectorAll("a.nav-link, a.nav-sublink").forEach((link) => {
-    link.addEventListener("click", () => {
-      if (window.innerWidth < 992) {
-        sidebar?.classList.remove("open");
-        toggle?.setAttribute("aria-expanded", "false");
+    link.addEventListener("click", (event) => {
+      if (inPageHash(link)) {
+        if (link.closest(".portal-tabs")) {
+          event.preventDefault();
+          activatePortalTab(link);
+        }
+        return;
       }
+      if (window.innerWidth < 992) setSidebarOpen(false);
       overlay?.classList.remove("d-none");
     });
   });
 
+  window.addEventListener("hashchange", syncPortalTabFromHash);
+  syncPortalTabFromHash();
+
+  bindQuickPeriods();
+
   document.querySelector("#global-filters")?.addEventListener("submit", () => {
     overlay?.classList.remove("d-none");
   });
+
+  function bindQuickPeriods() {
+    const form = document.getElementById("global-filters");
+    if (!form) return;
+    const fromInput = form.querySelector("#FromDate");
+    const toInput = form.querySelector("#ToDate");
+    const buttons = form.querySelectorAll("[data-period]");
+    function iso(date) {
+      return date.toISOString().slice(0, 10);
+    }
+    function markActive() {
+      if (!fromInput || !toInput || !toInput.value || !fromInput.value) return;
+      const end = new Date(`${toInput.value}T00:00:00Z`);
+      const start = new Date(`${fromInput.value}T00:00:00Z`);
+      const span = Math.round((end - start) / 86400000) + 1;
+      buttons.forEach((button) => {
+        const period = button.getAttribute("data-period");
+        const ytd = period === "ytd" && fromInput.value === `${end.getUTCFullYear()}-01-01` && fromInput.value <= toInput.value;
+        const match = (period === "7" && span === 7) || (period === "30" && span === 30) || (period === "90" && span === 90) || ytd;
+        button.classList.toggle("is-active", match);
+        if (match) button.setAttribute("aria-pressed", "true");
+        else button.removeAttribute("aria-pressed");
+      });
+    }
+    buttons.forEach((button) => {
+      button.addEventListener("click", () => {
+        if (!fromInput || !toInput) return;
+        const end = toInput.value ? new Date(`${toInput.value}T00:00:00Z`) : new Date();
+        const endIso = iso(new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate())));
+        const period = button.getAttribute("data-period");
+        let startIso = endIso;
+        if (period === "ytd") startIso = `${end.getUTCFullYear()}-01-01`;
+        else {
+          const days = Number(period) || 30;
+          const start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()));
+          start.setUTCDate(start.getUTCDate() - (days - 1));
+          startIso = iso(start);
+        }
+        toInput.value = endIso;
+        fromInput.value = startIso;
+        markActive();
+        if (typeof form.requestSubmit === "function") form.requestSubmit();
+        else form.submit();
+      });
+    });
+    form.querySelectorAll('input[name="ProviderCode"]').forEach((input) => {
+      input.addEventListener("change", () => {
+        if (typeof form.requestSubmit === "function") form.requestSubmit();
+        else form.submit();
+      });
+    });
+    markActive();
+  }
 
   window.addEventListener("load", () => {
     overlay?.classList.add("d-none");
     renderSparklines();
   });
 
+  const CHART_FONT = "'Ubuntu', 'Segoe UI', sans-serif";
+  const CHART_DISPLAY = "'Heebo', 'Ubuntu', sans-serif";
+  const BRAND_PALETTE = ["#004A9F", "#D1155A", "#008EE8", "#3E8CCB", "#0B1F3A", "#7A5AF8", "#12B76A", "#F79009"];
+
+  function hexToRgba(hex, alpha) {
+    const h = String(hex || "").replace("#", "");
+    if (h.length < 6) return `rgba(0,74,159,${alpha})`;
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const b = parseInt(h.slice(4, 6), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  let chartThemeApplied = false;
+  function applyChartTheme() {
+    if (chartThemeApplied || typeof Chart === "undefined") return;
+    chartThemeApplied = true;
+    Chart.defaults.font.family = CHART_FONT;
+    Chart.defaults.color = "#5B6B7F";
+    Chart.defaults.borderColor = "#E8EDF2";
+    Chart.defaults.plugins.tooltip.backgroundColor = "#01111E";
+    Chart.defaults.plugins.tooltip.titleColor = "#ffffff";
+    Chart.defaults.plugins.tooltip.bodyColor = "#E6EEF6";
+    Chart.defaults.plugins.tooltip.titleFont = { family: CHART_DISPLAY, weight: "600", size: 13 };
+    Chart.defaults.plugins.tooltip.bodyFont = { family: CHART_FONT, size: 12 };
+    Chart.defaults.plugins.tooltip.padding = 10;
+    Chart.defaults.plugins.tooltip.cornerRadius = 8;
+    Chart.defaults.plugins.tooltip.displayColors = true;
+  }
+
   function chartDefaults() {
+    applyChartTheme();
+    const ticks = { color: "#5B6B7F", maxRotation: 0, font: { family: CHART_FONT, size: 11 } };
     return {
       responsive: true,
       maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: "#01111E",
+          titleFont: { family: CHART_DISPLAY, weight: "600" },
+          bodyFont: { family: CHART_FONT },
+          padding: 10,
+          cornerRadius: 8
+        }
+      },
       scales: {
-        x: { ticks: { maxRotation: 45, minRotation: 0 } },
-        y: { beginAtZero: true }
+        x: { grid: { display: false }, border: { display: false }, ticks },
+        y: { beginAtZero: true, grid: { color: "#E8EDF2" }, border: { display: false }, ticks }
       }
     };
   }
@@ -50,6 +193,7 @@
   function renderLineChart(canvasId, points, color) {
     const el = document.getElementById(canvasId);
     if (!el || typeof Chart === "undefined") return;
+    const stroke = color || "#004A9F";
     const labels = (points || []).map((p) => p.PeriodLabel || p.periodLabel);
     const values = (points || []).map((p) => p.Value ?? p.value ?? 0);
     new Chart(el, {
@@ -58,12 +202,13 @@
         labels,
         datasets: [{
           data: values,
-          borderColor: color || "#1a6f9a",
-          backgroundColor: "rgba(26,111,154,0.08)",
+          borderColor: stroke,
+          backgroundColor: hexToRgba(stroke, 0.12),
           borderWidth: 2,
           pointRadius: 2,
           pointHoverRadius: 4,
-          tension: 0.25,
+          pointBackgroundColor: stroke,
+          tension: 0.3,
           fill: true
         }]
       },
@@ -82,7 +227,9 @@
         labels,
         datasets: [{
           data: values,
-          backgroundColor: "#4db8e8"
+          backgroundColor: "#008EE8",
+          borderRadius: 6,
+          maxBarThickness: 28
         }]
       },
       options: {
@@ -92,11 +239,7 @@
     });
   }
 
-  const PIE_COLORS = [
-    "#1a6f9a", "#e67e22", "#1e8449", "#8e44ad", "#c0392b",
-    "#16a085", "#2980b9", "#f1c40f", "#d35400", "#27ae60",
-    "#9b59b6", "#e74c3c", "#2c3e50", "#1abc9c", "#e91e63"
-  ];
+  const PIE_COLORS = BRAND_PALETTE;
 
   function slicePieItems(items, maxSlices) {
     const list = (items || []).slice();
@@ -133,12 +276,12 @@
         const pct = (value / total) * 100;
         if (pct < 4) return;
         const pos = typeof arc.tooltipPosition === "function" ? arc.tooltipPosition() : arc.getCenterPoint();
-        ctx.fillStyle = isLightColor(colors[i]) ? "#132033" : "#ffffff";
-        ctx.shadowColor = isLightColor(colors[i]) ? "rgba(255,255,255,0.7)" : "rgba(0,0,0,0.45)";
+        ctx.fillStyle = isLightColor(colors[i]) ? "#01111E" : "#ffffff";
+        ctx.shadowColor = isLightColor(colors[i]) ? "rgba(255,255,255,0.7)" : "rgba(1,17,30,0.45)";
         ctx.shadowBlur = 2;
-        ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
+        ctx.font = "600 11px 'Heebo', 'Ubuntu', sans-serif";
         ctx.fillText(value.toLocaleString(), pos.x, pos.y - 7);
-        ctx.font = "10px 'Segoe UI', system-ui, sans-serif";
+        ctx.font = "10px 'Ubuntu', sans-serif";
         ctx.fillText(`${pct.toFixed(1)}%`, pos.x, pos.y + 7);
       });
       ctx.restore();
@@ -170,7 +313,7 @@
     const labels = sliced.map((p) => p.Label || p.label);
     const values = sliced.map((p) => Number(p.Value ?? p.value) || 0);
     const colors = labels.map((label, i) =>
-      label === "Other" ? "#94a3b8" : PIE_COLORS[i % PIE_COLORS.length]);
+      label === "Other" ? "#5B6B7F" : PIE_COLORS[i % PIE_COLORS.length]);
     renderHtmlLegend(el, labels, colors);
     new Chart(el, {
       type: "pie",
@@ -180,7 +323,8 @@
           data: values,
           backgroundColor: colors,
           borderColor: "#ffffff",
-          borderWidth: 1
+          borderWidth: 2,
+          hoverOffset: 4
         }]
       },
       plugins: [pieSliceLabels],
@@ -206,9 +350,9 @@
   }
 
   function renderDashboardCharts(data) {
-    renderLineChart("chart-activations", data.activations, "#1a6f9a");
-    renderLineChart("chart-cancellations", data.cancellations, "#c0392b");
-    renderLineChart("chart-net", data.net, "#1e8449");
+    renderLineChart("chart-activations", data.activations, "#004A9F");
+    renderLineChart("chart-cancellations", data.cancellations, "#D1155A");
+    renderLineChart("chart-net", data.net, "#12B76A");
     renderPieChart("chart-status", data.status, 8);
     renderPieChart("chart-region", data.region, 8);
     renderPieChart("chart-product", data.product, 8);
@@ -270,7 +414,7 @@
       const title = entry?.title || entry?.Title || fallbackTitle;
       const notes = entry?.note || entry?.Notes || "";
       const points = entry?.points || entry?.Points || [];
-      const color = entry?.color || entry?.Color || "#1a6f9a";
+      const color = entry?.color || entry?.Color || "#004A9F";
 
       if (titleEl) titleEl.textContent = title;
       if (notesEl) notesEl.textContent = notes;
@@ -295,7 +439,8 @@
           datasets: [{
             data: values,
             borderColor: color,
-            backgroundColor: "rgba(26,111,154,0.12)",
+            backgroundColor: hexToRgba(color, 0.12),
+            pointBackgroundColor: color,
             tension: 0.25,
             fill: true
           }]
@@ -526,7 +671,7 @@
       // Let layout settle (hide export chrome) before rasterizing.
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       return await html2canvas(root, {
-        backgroundColor: "#f4f7fb",
+        backgroundColor: "#F5F7FB",
         scale: Math.min(2, window.devicePixelRatio || 2),
         useCORS: true,
         logging: false,

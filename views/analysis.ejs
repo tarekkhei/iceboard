@@ -1,4 +1,3 @@
-<%- include('partials/filters', { action: '' }) %>
 <div class="row g-3">
   <div class="col-lg-5"><div class="card content-card h-100"><div class="card-body">
     <h2 class="h5"><%= title %></h2>
@@ -6,12 +5,12 @@
     <div class="chart-legend"></div>
   </div></div></div>
   <div class="col-lg-7"><div class="card content-card h-100"><div class="card-body">
-    <table class="table table-sm"><thead><tr><th>Label</th><th class="text-end">Value</th></tr></thead>
+    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Label</th><th class="text-end">Value</th></tr></thead>
       <tbody>
         <% if (!items.length) { %><tr><td colspan="2" class="text-secondary">No data.</td></tr><% } %>
         <% items.forEach(function (item) { %><tr><td><%= item.label %></td><td class="text-end"><%= item.value %></td></tr><% }) %>
       </tbody>
-    </table>
+    </table></div>
   </div></div></div>
 </div>
 <script type="application/json" id="analysis-boot"><%- JSON.stringify(items.map(function (i) { return { Label: i.label, Value: i.value }; })).replace(/</g, '\\u003c') %></script>

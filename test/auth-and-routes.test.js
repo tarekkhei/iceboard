@@ -164,6 +164,7 @@ test('embedded HTTPS responses allow the portal frame and use a Secure None cook
     assert.match(cookie, /iceboardPortal=/);
     assert.match(cookie, /SameSite=None/i);
     assert.match(cookie, /Secure/i);
+    assert.match(cookie, /Partitioned/i);
     assert.doesNotMatch(res.headers.get('location'), /mps=/);
   } finally {
     await ctx.close();

@@ -15,30 +15,30 @@
   </div>
   <div class="card content-card"><div class="card-body">
     <h2 class="h5">By product</h2>
-    <table class="table table-sm"><thead><tr><th>Product</th><th>Accounts</th><th>Calls</th><th>Errors</th></tr></thead>
+    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Product</th><th>Accounts</th><th>Calls</th><th>Errors</th></tr></thead>
       <tbody><% (s.byProduct || []).forEach(function (p) { %><tr><td><%= p.name %></td><td><%= p.accounts %></td><td><%= p.calls %></td><td><%= p.errors %></td></tr><% }) %></tbody>
-    </table>
+    </table></div>
   </div></div>
 <% } else if (tab === 'access') { %>
   <div class="card content-card"><div class="card-body">
     <h2 class="h5">Access</h2>
-    <table class="table table-sm"><thead><tr><th>Organization</th><th>Email</th><th>Approved</th><th>Products</th><th>Requested</th></tr></thead>
-      <tbody><% (s.grants || []).forEach(function (g) { %><tr><td><%= g.organization %></td><td><%= g.email %></td><td><%= g.approved ? 'Yes' : 'No' %></td><td><%= (g.products || []).join(', ') %></td><td><%= (g.requested || []).join(', ') %></td></tr><% }) %></tbody>
-    </table>
+    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Organization</th><th>Email</th><th>Approved</th><th>Products</th><th>Requested</th></tr></thead>
+      <tbody><% (s.grants || []).forEach(function (g) { %><tr><td><%= g.organization %></td><td><%= g.email %></td><td><% if (g.approved) { %><span class="pill pill-success">Approved</span><% } else { %><span class="pill pill-warning">Pending</span><% } %></td><td><%= (g.products || []).join(', ') %></td><td><%= (g.requested || []).join(', ') %></td></tr><% }) %></tbody>
+    </table></div>
   </div></div>
 <% } else if (tab === 'usage') { %>
   <div class="card content-card"><div class="card-body">
     <h2 class="h5">Usage</h2>
-    <table class="table table-sm"><thead><tr><th>When</th><th>Email</th><th>Product</th><th>Call</th><th>Status</th><th>ms</th></tr></thead>
-      <tbody><% (s.usage || []).forEach(function (u) { %><tr><td><%= u.at %></td><td><%= u.email %></td><td><%= u.product %></td><td><%= u.method %> <%= u.endpoint %></td><td><%= u.status %></td><td><%= u.ms %></td></tr><% }) %></tbody>
-    </table>
+    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>When</th><th>Email</th><th>Product</th><th>Call</th><th>Status</th><th>ms</th></tr></thead>
+      <tbody><% (s.usage || []).forEach(function (u) { %><tr><td><%= u.at %></td><td><%= u.email %></td><td><%= u.product %></td><td><%= u.method %> <%= u.endpoint %></td><td><% const ok = Number(u.status) < 400; %><span class="pill <%= ok ? 'pill-success' : 'pill-danger' %>"><%= u.status %></span></td><td><%= u.ms %></td></tr><% }) %></tbody>
+    </table></div>
   </div></div>
 <% } else { %>
   <div class="card content-card"><div class="card-body">
     <h2 class="h5">Billing</h2>
     <p class="portal-note">Revenue is in cents, as the gateway stores it.</p>
-    <table class="table table-sm"><thead><tr><th>Product</th><th>Calls</th><th>Revenue (cents)</th></tr></thead>
+    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Product</th><th>Calls</th><th>Revenue (cents)</th></tr></thead>
       <tbody><% (s.byProduct || []).forEach(function (p) { %><tr><td><%= p.name %></td><td><%= p.calls %></td><td><%= p.revenueCents %></td></tr><% }) %></tbody>
-    </table>
+    </table></div>
   </div></div>
 <% } %>
