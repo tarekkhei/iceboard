@@ -87,13 +87,20 @@ test('a valid non-admin can use the dashboard and is forbidden on admin routes',
     const html = await home.text();
     assert.match(html, /New Active Lines/);
     assert.doesNotMatch(html, /href="\/portal\/admin"/);
+    assert.doesNotMatch(html, /href="\/portal\/marketplace"/);
 
     const adminPage = await get(ctx.base, '/portal/admin', headers);
     assert.equal(adminPage.status, 403);
     assert.match(await adminPage.text(), /Admins only/);
 
     const apiHeaders = { Authorization: 'Bearer mock-user', Accept: 'application/json' };
-    for (const path of ['/api/portal/admin/audit', '/api/portal/admin/locked', '/api/portal/admin/admins', '/api/portal/admin/audit.csv']) {
+    const marketplacePage = await get(ctx.base, '/portal/marketplace', headers);
+    assert.equal(marketplacePage.status, 403);
+    assert.match(await marketplacePage.text(), /Admins only/);
+    for (const path of [
+      '/api/portal/admin/audit', '/api/portal/admin/locked', '/api/portal/admin/admins', '/api/portal/admin/audit.csv',
+      '/api/portal/marketplace/summary', '/api/portal/marketplace/billing', '/api/portal/marketplace/export.csv'
+    ]) {
       const res = await get(ctx.base, path, apiHeaders);
       assert.equal(res.status, 403, path);
     }

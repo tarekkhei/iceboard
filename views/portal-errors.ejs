@@ -63,6 +63,8 @@
   <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">Last 24 hours</div><div class="kpi-mini"><%= stats.last24 %></div></div></div></div>
   <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small">Top failing system</div><div class="kpi-mini kpi-mini-sm"><%= stats.topSystem || '—' %></div><p class="kpi-sub"><%= stats.topCount ? stats.topCount + ' errors' : 'No errors' %></p></div></div></div>
 </div>
+<% const errorChartModel = present.errorCharts(shown); %>
+<%- include('partials/portal-charts', { charts: errorChartModel, note: errorChartModel.note }) %>
 <% if (upstreamStatus && upstreamStatus >= 400) { %><div class="alert alert-warning">Errors service returned HTTP <%= upstreamStatus %>. <%= errors && errors.error ? errors.error : '' %></div><% } %>
 <div class="card content-card"><div class="card-body">
   <h2 class="h5">SIP errors</h2>

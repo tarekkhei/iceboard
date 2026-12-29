@@ -63,7 +63,9 @@
     <a class="nav-link <%= on('portal-orders') %>" <%- current('portal-orders') %> href="<%= href('/portal/orders') %>"><span class="nav-text">Online Orders</span></a>
     <a class="nav-link <%= on('portal-errors') %>" <%- current('portal-errors') %> href="<%= href('/portal/errors') %>"><span class="nav-text">SIP Errors</span></a>
     <a class="nav-link <%= on('portal-servicenow') %>" <%- current('portal-servicenow') %> href="<%= href('/portal/servicenow') %>"><span class="nav-text">ServiceNow</span></a>
-    <a class="nav-link <%= on('portal-marketplace') %>" <%- current('portal-marketplace') %> href="<%= href('/portal/marketplace') %>"><span class="nav-text">API Marketplace</span></a>
+    <% if (isAdmin) { %>
+      <a class="nav-link <%= on('portal-marketplace') %>" <%- current('portal-marketplace') %> href="<%= href('/portal/marketplace') %>"><span class="nav-text">API Marketplace</span></a>
+    <% } %>
     <% if (isAdmin) { %>
       <a class="nav-link <%= on('portal-admin') %>" <%- current('portal-admin') %> href="<%= href('/portal/admin') %>">
         <span class="nav-text">Portal Admin</span>

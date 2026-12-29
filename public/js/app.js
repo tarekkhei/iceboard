@@ -240,6 +240,8 @@
   }
 
   const PIE_COLORS = BRAND_PALETTE;
+  const PORTAL_PALETTE = ["#004A9F", "#D1155A", "#F79009", "#12B76A", "#008EE8"];
+  const portalChartInstances = new Map();
 
   function slicePieItems(items, maxSlices) {
     const list = (items || []).slice();
@@ -347,6 +349,74 @@
         }
       }
     });
+  }
+
+  function renderPortalChart(spec, options) {
+    const el = document.getElementById(spec && spec.id);
+    if (!el || typeof Chart === "undefined") return;
+    applyChartTheme();
+    const previous = portalChartInstances.get(spec.id);
+    if (previous) previous.destroy();
+    const reduced = (options && options.reduced) || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const label = spec.label || spec.title || "Chart";
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", label);
+    if (spec.height && el.parentElement) el.parentElement.style.height = `${spec.height}px`;
+    const palette = spec.colors && spec.colors.length ? spec.colors : PORTAL_PALETTE;
+    const animation = reduced ? false : { duration: 400 };
+    let config;
+    if (spec.type === "doughnut") {
+      const labels = spec.labels || [];
+      const values = spec.values || [];
+      const colors = labels.map((name, index) => palette[index % palette.length]);
+      renderHtmlLegend(el, labels, colors);
+      config = {
+        type: "doughnut",
+        data: { labels, datasets: [{ data: values, backgroundColor: colors, borderColor: "#ffffff", borderWidth: 2 }] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation,
+          plugins: { legend: { display: false } }
+        }
+      };
+    } else {
+      const datasets = (spec.datasets || []).map((series, index) => {
+        const color = series.color || palette[index % palette.length];
+        return {
+          label: series.label,
+          data: series.data || [],
+          yAxisID: series.axis || "y",
+          borderColor: color,
+          backgroundColor: spec.type === "line" ? hexToRgba(color, 0.12) : color,
+          borderWidth: spec.type === "line" ? 2 : 0,
+          pointRadius: spec.type === "line" ? 2 : 0,
+          tension: 0.3,
+          fill: spec.type === "line" && (series.axis || "y") === "y",
+          spanGaps: false,
+          maxBarThickness: 28,
+          borderRadius: spec.type === "bar" ? 4 : 0
+        };
+      });
+      const secondAxis = datasets.some((series) => series.yAxisID === "y1");
+      renderHtmlLegend(el, datasets.map((series) => series.label), datasets.map((series) => series.borderColor));
+      config = {
+        type: spec.type === "line" ? "line" : "bar",
+        data: { labels: spec.labels || [], datasets },
+        options: {
+          ...chartDefaults(),
+          animation,
+          indexAxis: spec.horizontal ? "y" : "x",
+          plugins: { ...chartDefaults().plugins, legend: { display: false } },
+          scales: {
+            x: { stacked: !!spec.stacked, grid: { display: false }, ticks: { color: "#5B6B7F", maxRotation: 0 } },
+            y: { stacked: !!spec.stacked, beginAtZero: true, grid: { color: "#E8EDF2" }, ticks: { color: "#5B6B7F" } },
+            ...(secondAxis ? { y1: { position: "right", beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { color: "#F79009" } } } : {})
+          }
+        }
+      };
+    }
+    portalChartInstances.set(spec.id, new Chart(el, config));
   }
 
   function renderDashboardCharts(data) {
@@ -943,6 +1013,7 @@
     renderLineChart,
     renderBarChart,
     renderPieChart,
+    renderPortalChart,
     renderDashboardCharts,
     bindKpiSqlModal,
     bindKpiChartModal,

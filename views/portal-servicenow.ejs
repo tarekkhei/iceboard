@@ -41,6 +41,14 @@
       <p class="kpi-sub">Avg <%= closeHours.avg == null ? '—' : closeHours.avg + 'h' %> · n=<%= closeHours.n == null ? '—' : closeHours.n %></p>
     </div></div></div>
   </div>
+  <% const createdHalf = present.serviceNowHalf(d, 'created'); const resolvedHalf = present.serviceNowHalf(d, 'resolved'); const closedHalf = present.serviceNowHalf(d, 'closed'); %>
+  <div class="row g-2 mb-3">
+    <div class="col-md-4"><%- include('partials/kpi-tile', { label: 'Created vs earlier half', metric: createdHalf ? { value: totals.created, prev: createdHalf.earlier, change: createdHalf.change } : { value: totals.created }, format: 'number', lowerBetter: false, note: 'Big number is the full range. The change compares the later half of the series with the earlier half.' }) %></div>
+    <div class="col-md-4"><%- include('partials/kpi-tile', { label: 'Resolved vs earlier half', metric: resolvedHalf ? { value: totals.resolved, prev: resolvedHalf.earlier, change: resolvedHalf.change } : { value: totals.resolved }, format: 'number', lowerBetter: false, note: 'Later half of this range versus the earlier half.' }) %></div>
+    <div class="col-md-4"><%- include('partials/kpi-tile', { label: 'Closed vs earlier half', metric: closedHalf ? { value: totals.closed, prev: closedHalf.earlier, change: closedHalf.change } : { value: totals.closed }, format: 'number', lowerBetter: false, note: 'Later half of this range versus the earlier half.' }) %></div>
+  </div>
+  <% const snCharts = present.serviceNowCharts(d, caseList, daily); %>
+  <%- include('partials/portal-charts', { charts: { charts: snCharts.charts.filter(function (chart) { return chart.id !== 'chart-sn-aging' && chart.id !== 'chart-sn-teams'; }) }, note: 'Daily team is a snapshot. There is no team history feed.', boot: false }) %>
   <div class="card content-card mb-3"><div class="card-body">
     <h2 class="h5">Cases by period</h2>
     <p class="portal-note">Loaded from <code>/reports/servicenow/cases</code> with REPORTS_TOKEN. The browser never sees that token.</p>
@@ -83,6 +91,7 @@
 <section id="sn-queue" class="mb-4">
   <div class="card content-card"><div class="card-body">
     <h2 class="h5">Recent cases queue</h2>
+    <%- include('partials/portal-charts', { charts: { charts: snCharts.charts.filter(function (chart) { return chart.id === 'chart-sn-aging'; }) }, note: 'Age is calculated from the cases in this list.', boot: false }) %>
     <p class="portal-note">From <code>/reports/servicenow/cases/list</code>.</p>
     <% if (caseList && (caseList.stale || caseList.truncated)) { %>
       <div class="alert alert-warning" role="status">
@@ -120,6 +129,7 @@
 <section id="sn-daily">
   <div class="card content-card"><div class="card-body">
     <h2 class="h5">Daily team and agent status</h2>
+    <%- include('partials/portal-charts', { charts: { charts: snCharts.charts.filter(function (chart) { return chart.id === 'chart-sn-teams'; }) }, note: 'This is today\'s snapshot, not a trend.', boot: false }) %>
     <p class="portal-note">From <code>/reports/servicenow/daily</code><% if (daily && daily.date) { %> · <%= daily.date %><% } %><% if (daily && daily.tz) { %> · <%= daily.tz %><% } %>.</p>
     <% if (daily && daily.truncated) { %><div class="alert alert-warning" role="status">The daily snapshot was truncated.</div><% } %>
     <% if (dailyStatus && dailyStatus >= 400) { %><div class="alert alert-warning">Daily status returned HTTP <%= dailyStatus %>.</div><% } %>
@@ -154,3 +164,4 @@
     <% }) %>
   </div></div>
 </section>
+<%- include('partials/portal-charts', { charts: snCharts, boot: true, canvases: false }) %>
