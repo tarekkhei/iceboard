@@ -1,44 +1,278 @@
-<% const s = summary || {}; const tabs = ['overview','access','usage','billing']; const q = filterQuery ? filterQuery + '&' : ''; %>
+<% const s = summary || {}; const tabs = ['overview','access','usage','billing']; const q = filterQuery ? filterQuery + '&' : ''; const productQuery = product ? 'product=' + encodeURIComponent(product) + '&' : ''; const baseQuery = q + productQuery; const kpis = s.kpis || {}; const series = s.series || {}; const grants = s.grants || []; const billingRows = (billing && billing.rows) || []; %>
 <ul class="nav nav-pills portal-tabs mb-3">
   <% tabs.forEach(function (name) { %>
-    <li class="nav-item"><a class="nav-link <%= tab === name ? 'active' : '' %>" href="/portal/marketplace?<%= q %>tab=<%= name %>"><%= name[0].toUpperCase() + name.slice(1) %></a></li>
+    <li class="nav-item"><a class="nav-link <%= tab === name ? 'active' : '' %>" href="/portal/marketplace?<%= baseQuery %>tab=<%= name %>"><%= name[0].toUpperCase() + name.slice(1) %></a></li>
   <% }) %>
 </ul>
-<p class="portal-note">Overview, Access, Usage, and Billing from the API Marketplace gateway. Security and admin management stay on the Admin tab. Calls are server-to-server with <code>Authorization: Bearer</code> (the gateway does not read cookies).</p>
+<form method="get" action="/portal/marketplace" class="card content-card mb-3">
+  <div class="card-body">
+    <% if (embed) { %><input type="hidden" name="embed" value="1" /><% } %>
+    <input type="hidden" name="tab" value="<%= tab %>" />
+    <input type="hidden" name="FromDate" value="<%= filter.fromDate %>" />
+    <input type="hidden" name="ToDate" value="<%= filter.toDate %>" />
+    <div class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label" for="market-product">Product</label>
+        <select class="form-select" id="market-product" name="product">
+          <option value="">All products</option>
+          <% (s.products || []).forEach(function (item) { %>
+            <option value="<%= item.id %>" <%= product === item.id ? 'selected' : '' %>><%= item.name %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="col-md-2"><button class="btn btn-primary" type="submit">Apply</button></div>
+    </div>
+  </div>
+</form>
+<p class="portal-note">Overview, access, usage, and billing from the API Marketplace gateway. Security and admin management stay on Portal Admin. Calls are server-to-server with the portal bearer.</p>
 <% if (upstreamStatus && upstreamStatus >= 400) { %><div class="alert alert-warning">Marketplace returned HTTP <%= upstreamStatus %>. <%= s.error || s.message || '' %></div><% } %>
 <% if (tab === 'overview') { %>
   <div class="row g-2 mb-3">
-    <% const kpis = s.kpis || {}; %>
-    <% [['Approved accounts', kpis.approvedAccounts], ['Calls', kpis.calls], ['Active users', kpis.activeUsers], ['Pending', kpis.pendingRequests]].forEach(function (item) { %>
-      <div class="col-md-3"><div class="card content-card"><div class="card-body"><div class="text-secondary small"><%= item[0] %></div><div class="kpi-mini"><%= item[1] && item[1].current != null ? item[1].current : '—' %></div></div></div></div>
+    <% [
+      ['Approved accounts', kpis.approvedAccounts, 'number', false, 'Snapshot. The prior window is the same count.', series.calls],
+      ['Pending', kpis.pendingRequests, 'number', true, 'Accounts waiting for review.', null],
+      ['Calls', kpis.calls, 'number', false, 'Versus the previous window of the same length.', series.calls],
+      ['Active users', kpis.activeUsers, 'number', false, '', null],
+      ['Success rate', kpis.successRate, 'percent', false, '', null],
+      ['p95 latency', kpis.p95Ms, 'ms', true, '', series.p95Ms],
+      ['Revenue', kpis.revenueCents, 'cents', false, 'Billable events in this range.', series.revenueCents],
+      ['Requests', kpis.requests, 'number', false, 'Accounts captured in this range.', series.requests]
+    ].forEach(function (item) { %>
+      <div class="col-6 col-xl-3"><%- include('partials/kpi-tile', { label: item[0], metric: item[1], format: item[2], lowerBetter: item[3], note: item[4], spark: item[5] }) %></div>
     <% }) %>
   </div>
+  <% const overviewCharts = { charts: (present.marketplaceCharts(s).charts || []).filter(function (chart) { return chart.section === 'overview'; }) }; %>
+  <%- include('partials/portal-charts', { charts: overviewCharts, note: '' }) %>
   <div class="card content-card"><div class="card-body">
     <h2 class="h5">By product</h2>
-    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Product</th><th>Accounts</th><th>Calls</th><th>Errors</th></tr></thead>
-      <tbody><% (s.byProduct || []).forEach(function (p) { %><tr><td><%= p.name %></td><td><%= p.accounts %></td><td><%= p.calls %></td><td><%= p.errors %></td></tr><% }) %></tbody>
+    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Product</th><th class="text-end">Accounts</th><th class="text-end">Calling</th><th class="text-end">Calls</th><th class="text-end">Errors</th><th class="text-end">p95</th><th class="text-end">Revenue (cents)</th></tr></thead>
+      <tbody>
+        <% (s.byProduct || []).forEach(function (p) { %><tr><td><%= p.name %></td><td class="text-end"><%= p.accounts %></td><td class="text-end"><%= p.callers == null ? '—' : p.callers %></td><td class="text-end"><%= p.calls %></td><td class="text-end"><%= p.errors %></td><td class="text-end"><%= p.p95Ms == null ? '—' : p.p95Ms %></td><td class="text-end"><%= p.revenueCents == null ? '—' : p.revenueCents %></td></tr><% }) %>
+        <% if (!(s.byProduct || []).length) { %><tr><td colspan="7" class="empty-state">No product totals in this range.</td></tr><% } %>
+      </tbody>
     </table></div>
   </div></div>
 <% } else if (tab === 'access') { %>
-  <div class="card content-card"><div class="card-body">
-    <h2 class="h5">Access</h2>
-    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Organization</th><th>Email</th><th>Approved</th><th>Products</th><th>Requested</th></tr></thead>
-      <tbody><% (s.grants || []).forEach(function (g) { %><tr><td><%= g.organization %></td><td><%= g.email %></td><td><% if (g.approved) { %><span class="pill pill-success">Approved</span><% } else { %><span class="pill pill-warning">Pending</span><% } %></td><td><%= (g.products || []).join(', ') %></td><td><%= (g.requested || []).join(', ') %></td></tr><% }) %></tbody>
+  <div class="card content-card mb-3"><div class="card-body">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label" for="access-q">Search</label>
+        <input class="form-control" id="access-q" type="search" placeholder="Organization or email" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="access-state">Status</label>
+        <select class="form-select" id="access-state">
+          <option value="">All</option>
+          <option value="waiting">Waiting</option>
+          <option value="approved">Approved</option>
+          <option value="pastdue">Past due</option>
+          <option value="none">No access</option>
+        </select>
+      </div>
+      <div class="col-md-4 d-flex justify-content-md-end gap-2">
+        <p class="portal-note mb-0" id="access-count"><%= grants.length %> shown</p>
+        <a class="btn btn-outline-secondary btn-sm" href="/api/portal/marketplace/export.csv?<%= baseQuery %>view=grants">Access CSV</a>
+      </div>
+    </div>
+  </div></div>
+  <div class="row g-3" id="access-list">
+    <% grants.forEach(function (g) {
+      const state = present.grantState(g);
+      const plan = g.plan || {};
+      const search = (String(g.organization || '') + ' ' + String(g.email || '')).toLowerCase();
+      const stateLabel = state === 'pastdue' ? 'Past due' : state === 'approved' ? 'Approved' : state === 'waiting' ? 'Waiting' : 'No access';
+      const stateClass = state === 'pastdue' ? 'pill-danger' : state === 'approved' ? 'pill-success' : state === 'waiting' ? 'pill-warning' : 'pill-info';
+    %>
+      <div class="col-12 col-xl-6" data-grant="1" data-state="<%= state %>" data-search="<%= search %>">
+        <article class="card content-card h-100"><div class="card-body">
+          <div class="d-flex justify-content-between gap-2 align-items-start">
+            <div>
+              <h2 class="h6 mb-0"><%= g.organization || '(no name)' %></h2>
+              <p class="portal-note mb-0"><%= g.email || '—' %><% if (g.capturedOn) { %> · asked <%= present.formatWhen(g.capturedOn) %><% } %></p>
+            </div>
+            <span class="pill <%= stateClass %>"><%= stateLabel %></span>
+          </div>
+          <div class="d-flex flex-wrap gap-1 my-2">
+            <% if (g.accountType) { %><span class="pill pill-info"><%= g.accountType %></span><% } %>
+            <% if (g.businessRegNumber) { %><span class="pill">Reg # <%= g.businessRegNumber %></span><% } %>
+            <% if (g.regCheck) { %><span class="pill <%= /^verified/.test(g.regCheck) ? 'pill-success' : 'pill-warning' %>"><%= g.regCheck %></span><% } %>
+            <% if (g.department) { %><span class="pill"><%= g.department %></span><% } %>
+          </div>
+          <% if ((g.bundles || []).length) { %>
+            <p class="mb-1"><span class="text-secondary small">Bundles</span> <%= g.bundles.map(function (bundle) { return bundle.name; }).join(', ') %></p>
+          <% } %>
+          <p class="mb-1"><span class="text-secondary small">Granted</span> <%= (g.products || []).join(', ') || '—' %></p>
+          <p class="mb-1"><span class="text-secondary small">Requested</span> <%= (g.requested || []).join(', ') || '—' %></p>
+          <p class="mb-2"><span class="text-secondary small">Application</span> <%= g.application || 'No application name' %></p>
+          <p class="portal-note mb-2">Card <%= plan.cardOnFile ? 'on file' : 'none' %> · This month <%= plan.cents == null ? '—' : (plan.cents / 100).toLocaleString('en-CA', { style: 'currency', currency: 'CAD' }) %> · Sandbox <%= plan.sandboxCalls == null ? '—' : plan.sandboxCalls %><% if (plan.sandboxLimit) { %> / <%= plan.sandboxLimit %><% } %><% if (plan.sandboxExtra) { %> · extension <%= plan.sandboxExtra %><% } %></p>
+          <% if (g.approved && !g.admin) { %>
+            <form class="input-group input-group-sm mb-2" data-sandbox="1" data-account="<%= g.accountId %>">
+              <input class="form-control" name="extraCalls" type="number" min="1" max="100000" step="1" required placeholder="Extra sandbox calls" aria-label="Extra sandbox calls for <%= g.organization %>" />
+              <button class="btn btn-outline-primary" type="submit">Grant sandbox</button>
+            </form>
+          <% } %>
+          <% const showBw = (g.products || []).concat(g.requested || []).includes('broadworks') || g.broadworksEnterprise; %>
+          <% if (showBw) { %>
+            <form class="input-group input-group-sm mb-2" data-broadworks="1" data-account="<%= g.accountId %>">
+              <input class="form-control" name="broadworksEnterprise" value="<%= g.broadworksEnterprise || '' %>" placeholder="BroadWorks enterprise" aria-label="BroadWorks enterprise for <%= g.organization %>" />
+              <button class="btn btn-outline-primary" type="submit">Save link</button>
+            </form>
+          <% } %>
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="portal-note"><%= g.accountId || '' %></span>
+            <% if (!g.admin && isAdmin) { %>
+              <button type="button" class="btn btn-sm <%= g.approved ? 'btn-outline-danger' : 'btn-primary' %>" data-access="<%= g.approved ? 'revoke' : 'approve' %>" data-account="<%= g.accountId %>"><%= g.approved ? 'Revoke' : 'Approve' %></button>
+            <% } %>
+          </div>
+        </div></article>
+      </div>
+    <% }) %>
+    <% if (!grants.length) { %><div class="col-12"><p class="empty-state">No accounts in this view.</p></div><% } %>
+  </div>
+<% } else if (tab === 'usage') { %>
+  <% const usageCharts = { charts: (present.marketplaceCharts(s).charts || []).filter(function (chart) { return chart.section === 'usage'; }) }; %>
+  <%- include('partials/portal-charts', { charts: usageCharts, note: '' }) %>
+  <div class="card content-card mb-3"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h5 mb-0">Top endpoints</h2>
+    </div>
+    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Call</th><th>API</th><th class="text-end">Calls</th><th class="text-end">Errors</th><th class="text-end">Avg ms</th><th class="text-end">p95</th></tr></thead>
+      <tbody>
+        <% (s.byEndpoint || []).forEach(function (row) { %><tr><td><%= row.method %> <%= row.path %></td><td><%= row.product %></td><td class="text-end"><%= row.calls %></td><td class="text-end"><%= row.errors %></td><td class="text-end"><%= row.avgMs == null ? '—' : row.avgMs %></td><td class="text-end"><%= row.p95Ms == null ? '—' : row.p95Ms %></td></tr><% }) %>
+        <% if (!(s.byEndpoint || []).length) { %><tr><td colspan="6" class="empty-state">No calls in this range.</td></tr><% } %>
+      </tbody>
     </table></div>
   </div></div>
-<% } else if (tab === 'usage') { %>
   <div class="card content-card"><div class="card-body">
-    <h2 class="h5">Usage</h2>
-    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>When</th><th>Email</th><th>Product</th><th>Call</th><th>Status</th><th>ms</th></tr></thead>
-      <tbody><% (s.usage || []).forEach(function (u) { %><tr><td><%= u.at %></td><td><%= u.email %></td><td><%= u.product %></td><td><%= u.method %> <%= u.endpoint %></td><td><% const ok = Number(u.status) < 400; %><span class="pill <%= ok ? 'pill-success' : 'pill-danger' %>"><%= u.status %></span></td><td><%= u.ms %></td></tr><% }) %></tbody>
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h5 mb-0">Usage</h2>
+      <a class="btn btn-outline-secondary btn-sm" href="/api/portal/marketplace/export.csv?<%= baseQuery %>view=usage">Usage CSV</a>
+    </div>
+    <p class="portal-note">Newest calls returned with the summary. The CSV export is the full range.</p>
+    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>When</th><th>Email</th><th>Product</th><th>Call</th><th>Mode</th><th>Status</th><th>ms</th><th>Price (cents)</th></tr></thead>
+      <tbody>
+        <% (s.usage || []).forEach(function (u) { %><tr><td><%= present.formatWhen(u.at) %></td><td><%= u.email %></td><td><%= u.product %></td><td><%= u.method %> <%= u.endpoint %></td><td><%= u.mode || '' %></td><td><% const ok = Number(u.status) < 400; %><span class="pill <%= ok ? 'pill-success' : 'pill-danger' %>"><%= u.status %></span></td><td><%= u.ms %></td><td><%= u.priceCents == null ? '' : u.priceCents %></td></tr><% }) %>
+        <% if (!(s.usage || []).length) { %><tr><td colspan="8" class="empty-state">No calls in this range.</td></tr><% } %>
+      </tbody>
     </table></div>
   </div></div>
 <% } else { %>
+  <% const billingCharts = { charts: (present.marketplaceCharts(s).charts || []).filter(function (chart) { return chart.section === 'billing'; }) }; %>
+  <%- include('partials/portal-charts', { charts: billingCharts, note: 'Daily revenue is the billable usage in the selected date range. Invoices below are the calendar month.' }) %>
+  <% if (billingStatus && billingStatus >= 400) { %><div class="alert alert-warning">Billing returned HTTP <%= billingStatus %>. <%= billing && (billing.error || billing.message) || '' %></div><% } %>
+  <%
+    const chargeable = billingRows.filter(function (row) {
+      return row.invoice && row.invoice.sent && !(row.charge && (row.charge.status === 'paid' || row.charge.status === 'unknown'));
+    }).map(function (row) { return { email: row.email, cents: row.invoice.cents }; });
+    const unsent = billingRows.filter(function (row) { return !row.invoice || !row.invoice.sent; })
+      .map(function (row) { return { email: row.email, cents: row.cents }; });
+    const retryRows = billingRows.filter(function (row) { return row.charge && (row.charge.status === 'declined' || row.charge.status === 'unknown'); })
+      .map(function (row) { return { email: row.email, cents: row.charge.cents }; });
+    const unknownRows = billingRows.filter(function (row) { return row.charge && row.charge.status === 'unknown'; })
+      .map(function (row) { return { email: row.email, cents: row.charge.cents }; });
+    const billingActions = {
+      run: { title: 'Run charges', month: billMonth, url: '/api/portal/marketplace/billing/run', confirm: 'Post charges', accounts: chargeable },
+      invoices: { title: 'Send invoices', month: billMonth, url: '/api/portal/marketplace/billing/invoices', confirm: 'Send invoices', accounts: unsent },
+      retry: { title: 'Retry charge', month: billMonth, url: '/api/portal/marketplace/billing/retry', confirm: 'Post charge', accounts: retryRows },
+      'mark-paid': { title: 'Mark paid', month: billMonth, url: '/api/portal/marketplace/billing/mark-paid', confirm: 'Mark paid', accounts: unknownRows }
+    };
+  %>
   <div class="card content-card"><div class="card-body">
-    <h2 class="h5">Billing</h2>
-    <p class="portal-note">Revenue is in cents, as the gateway stores it.</p>
-    <div class="data-scroll"><table class="table table-sm mb-0"><thead><tr><th>Product</th><th>Calls</th><th>Revenue (cents)</th></tr></thead>
-      <tbody><% (s.byProduct || []).forEach(function (p) { %><tr><td><%= p.name %></td><td><%= p.calls %></td><td><%= p.revenueCents %></td></tr><% }) %></tbody>
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
+      <div>
+        <h2 class="h5 mb-1">Invoices and charges</h2>
+        <p class="portal-note mb-0">Month total <%= billing && billing.totalCents != null ? (billing.totalCents / 100).toLocaleString('en-CA', { style: 'currency', currency: 'CAD' }) : '—' %> before tax. A charge is posted only after you confirm the account, month, and amount. Nothing is retried on its own.</p>
+      </div>
+      <form method="get" action="/portal/marketplace" class="d-flex flex-wrap gap-2 align-items-end">
+        <% if (embed) { %><input type="hidden" name="embed" value="1" /><% } %>
+        <input type="hidden" name="tab" value="billing" />
+        <input type="hidden" name="FromDate" value="<%= filter.fromDate %>" />
+        <input type="hidden" name="ToDate" value="<%= filter.toDate %>" />
+        <% if (product) { %><input type="hidden" name="product" value="<%= product %>" /><% } %>
+        <div>
+          <label class="form-label" for="bill-month">Month</label>
+          <input class="form-control" id="bill-month" name="billMonth" type="month" value="<%= billMonth %>" />
+        </div>
+        <button class="btn btn-outline-secondary" type="submit">Show month</button>
+      </form>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <button type="button" class="btn btn-outline-primary btn-sm" id="bill-invoices" data-bill-action="invoices">Send invoices</button>
+      <button type="button" class="btn btn-primary btn-sm" id="bill-run" data-bill-action="run">Run charges</button>
+      <a class="btn btn-outline-secondary btn-sm" href="/api/portal/marketplace/export.csv?<%= baseQuery %>view=billing&month=<%= encodeURIComponent(billMonth) %>">Billing CSV</a>
+    </div>
+    <div class="data-scroll"><table class="table table-sm mb-3" id="billing-table"><thead><tr><th>Partner</th><th>MIND account</th><th class="text-end">Calls</th><th class="text-end">Standard</th><th class="text-end">Advanced</th><th class="text-end">Sandbox</th><th class="text-end">Amount</th><th>Invoice</th><th>Card</th><th>Charge</th></tr></thead>
+      <tbody>
+        <% billingRows.forEach(function (row) { %>
+          <tr>
+            <td><%= row.email %><% if (row.pastDue) { %> <span class="pill pill-danger">past due</span><% } %></td>
+            <td><%= row.mindAccount || '—' %></td>
+            <td class="text-end"><%= row.calls %></td>
+            <td class="text-end"><%= row.standardEvents %></td>
+            <td class="text-end"><%= row.advancedEvents %></td>
+            <td class="text-end"><%= row.sandboxCalls %></td>
+            <td class="text-end"><%= (Number(row.cents || 0) / 100).toLocaleString('en-CA', { style: 'currency', currency: 'CAD' }) %></td>
+            <td>
+              <% if (row.invoice) { %>
+                <a href="/api/portal/marketplace/invoices/<%= encodeURIComponent(row.invoice.number) %>"><%= row.invoice.number %></a>
+                <%= (row.invoice.cents / 100).toLocaleString('en-CA', { style: 'currency', currency: 'CAD' }) %>
+                <% if (!row.invoice.sent) { %><span class="pill pill-warning">not sent</span><% } %>
+              <% } else { %>
+                <a href="/api/portal/marketplace/invoices/preview?email=<%= encodeURIComponent(row.email) %>&month=<%= encodeURIComponent(billMonth) %>">Preview</a>
+              <% } %>
+            </td>
+            <td><%= row.card || '—' %></td>
+            <td>
+              <% if (row.charge) { %>
+                <span class="pill <%= row.charge.status === 'paid' ? 'pill-success' : 'pill-warning' %>"><%= row.charge.status %></span>
+                <%= (Number(row.charge.cents || 0) / 100).toLocaleString('en-CA', { style: 'currency', currency: 'CAD' }) %>
+                <% if (row.charge.status === 'declined' || row.charge.status === 'unknown') { %>
+                  <button type="button" class="btn btn-sm btn-outline-primary" data-bill-action="retry" data-email="<%= row.email %>">Retry</button>
+                <% } %>
+                <% if (row.charge.status === 'unknown') { %>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" data-bill-action="mark-paid" data-email="<%= row.email %>">Mark paid</button>
+                <% } %>
+              <% } else { %>—<% } %>
+            </td>
+          </tr>
+        <% }) %>
+        <% if (!billingRows.length) { %><tr><td colspan="10" class="empty-state">No usage recorded for this month.</td></tr><% } %>
+      </tbody>
     </table></div>
+    <form id="bill-account" class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label" for="bill-email">Link a partner to a MIND billing account</label>
+        <input class="form-control" id="bill-email" name="email" type="email" placeholder="partner@example.com" required />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="bill-mind">MIND account</label>
+        <input class="form-control" id="bill-mind" name="mindAccount" required />
+      </div>
+      <div class="col-md-2"><button class="btn btn-outline-primary" type="submit">Save</button></div>
+      <div class="col-12"><p class="small mb-0" id="bill-account-msg"></p></div>
+    </form>
   </div></div>
+  <div class="modal fade" id="billing-confirm" tabindex="-1" aria-labelledby="billing-confirm-title" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h5" id="billing-confirm-title">Confirm billing</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p>This posts once. It is not retried if the request fails.</p>
+          <p class="mb-1"><strong>Month</strong> <span id="billing-confirm-month"></span></p>
+          <p class="mb-1"><strong>Amount</strong> <span id="billing-confirm-amount"></span></p>
+          <p class="mb-1"><strong>Accounts</strong></p>
+          <ul id="billing-confirm-accounts"></ul>
+          <p class="portal-note" id="billing-confirm-empty" hidden>Nothing to post for this action.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-primary" id="billing-confirm-go">Post</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="application/json" id="billing-actions"><%- JSON.stringify(billingActions).replace(/</g, '\\u003c') %></script>
 <% } %>

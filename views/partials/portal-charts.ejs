@@ -1,0 +1,19 @@
+<% const list = (charts && charts.charts) || []; const emitBoot = typeof boot === 'undefined' ? true : boot; const emitCanvases = typeof canvases === 'undefined' ? true : canvases; %>
+<% if (emitCanvases && typeof note !== 'undefined' && note) { %><p class="portal-note"><%= note %></p><% } %>
+<% if (emitCanvases && !list.length) { %><p class="empty-state">No chart series in this range.</p><% } %>
+<% if (emitCanvases) { %>
+<div class="row g-3 mb-3">
+  <% list.forEach(function (chart) { %>
+    <div class="<%= chart.wide ? 'col-12' : 'col-12 col-xl-6' %>">
+      <div class="card content-card h-100"><div class="card-body">
+        <h2 class="h6"><%= chart.title %></h2>
+        <div class="chart-wrap" <% if (chart.height) { %>style="height:<%= Number(chart.height) %>px"<% } %>>
+          <canvas id="<%= chart.id %>" role="img" aria-label="<%= chart.label %>"></canvas>
+        </div>
+        <div class="chart-legend"></div>
+      </div></div>
+    </div>
+  <% }) %>
+</div>
+<% } %>
+<% if (emitBoot) { %><script type="application/json" id="portal-charts"><%- JSON.stringify({ charts: list }).replace(/</g, '\\u003c') %></script><% } %>

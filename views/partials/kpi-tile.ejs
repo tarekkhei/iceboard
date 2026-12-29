@@ -1,0 +1,45 @@
+<%
+  const parts = present.kpiParts(metric);
+  const kind = typeof format === 'undefined' ? 'number' : format;
+  const lower = !!lowerBetter;
+  function display(value) {
+    if (value == null || value === '') return '—';
+    const number = Number(value);
+    if (!Number.isFinite(number)) return String(value);
+    if (kind === 'cents') return (number / 100).toLocaleString('en-CA', { style: 'currency', currency: 'CAD' });
+    if (kind === 'percent') return number.toLocaleString('en-CA') + '%';
+    if (kind === 'ms') return number.toLocaleString('en-CA') + ' ms';
+    return number.toLocaleString('en-CA');
+  }
+  let tone = 'flat';
+  let arrow = '●';
+  let sense = 'No change';
+  const change = parts.change == null ? null : Number(parts.change);
+  if (change != null && change !== 0) {
+    const up = change > 0;
+    const favourable = lower ? !up : up;
+    tone = favourable ? 'good' : 'bad';
+    arrow = up ? '▲' : '▼';
+    sense = favourable ? 'Favourable' : 'Unfavourable';
+  }
+  const percent = parts.prev != null && Number(parts.prev) !== 0 && change != null
+    ? Math.round((change / Math.abs(Number(parts.prev))) * 1000) / 10
+    : null;
+  const sparkValues = typeof spark !== 'undefined' && Array.isArray(spark) ? spark.filter((value) => value != null) : [];
+%>
+<div class="card content-card h-100"><div class="card-body">
+  <div class="text-secondary small"><%= label %></div>
+  <div class="kpi-mini"><%= display(parts.value) %></div>
+  <% if (change != null) { %>
+    <div class="kpi-trend delta-<%= tone %>">
+      <span class="delta-pill delta-<%= tone %>">
+        <span aria-hidden="true"><%= arrow %></span>
+        <span><%= percent == null ? display(Math.abs(change)) : Math.abs(percent) + '%' %></span>
+        <span class="delta-sense"><%= sense %></span>
+      </span>
+      <% if (parts.prev != null) { %><span class="kpi-trend-prev">Previous <%= display(parts.prev) %></span><% } %>
+      <% if (sparkValues.length > 1) { %><svg class="kpi-sparkline" viewBox="0 0 64 18" width="64" height="18" data-spark="<%= JSON.stringify(sparkValues) %>" aria-hidden="true"></svg><% } %>
+    </div>
+  <% } %>
+  <% if (typeof note !== 'undefined' && note) { %><p class="kpi-sub"><%= note %></p><% } %>
+</div></div>

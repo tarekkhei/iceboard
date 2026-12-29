@@ -26,6 +26,8 @@
     <div class="kpi-mini"><%= s.completionRate != null ? s.completionRate + '%' : '—' %></div>
   </div></div></div>
 </div>
+<% const orderChartModel = present.orderCharts(rows); %>
+<%- include('partials/portal-charts', { charts: orderChartModel, note: orderChartModel.note }) %>
 <form method="get" action="/portal/orders" class="card content-card mb-3" id="order-tools">
   <div class="card-body">
     <% if (embed) { %><input type="hidden" name="embed" value="1" /><% } %>
